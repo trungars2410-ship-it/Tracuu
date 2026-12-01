@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tra cứu cư trú">
+<title>Tra cứu cư trú</title>
+<meta name="theme-color" content="#06222e">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-512.png">
+<style>
+/*
+VOICE: công cụ nghiệp vụ, gọn, chắc chắn; không trang trí thừa.
+IDEA: sổ hộ khẩu bỏ túi: một ô tra cứu lớn, mỗi người là một thẻ, mỗi hộ là một trang.
+PICTURE: chính ô tra cứu và danh sách kết quả là hình ảnh; thống kê là các thanh ngang.
+COLOUR and TYPE: nền băng #dff1f7, mực #06222e, nhấn hồng #ff2e7e; Space Grotesk cho số/tiêu đề, Inter cho chữ.
+LAYOUT: một cột cho điện thoại; thanh chọn Thường trú/Tạm trú trên cùng, ba mục Tra cứu/Thống kê/Dữ liệu.
+*/
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--card:light-dark(#ffffff,#0d3141);--ink:light-dark(#06222e,#e6f4f8);--mut:light-dark(#4a6470,#9bb8c3);--line:light-dark(#b9dbe6,#1d4a5c);--acc:#ff2e7e;--bar:light-dark(#06222e,#7fd3ec)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.wrap{max-width:760px;margin:0 auto;padding:14px 16px 40px}
+h1,.num{font-family:"Space Grotesk",-apple-system,sans-serif}
+h1{font-size:30px;line-height:1.05;margin:6px 0 2px;letter-spacing:-.5px}
+.sub{color:var(--mut);font-size:14px;margin:0 0 14px}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px;gap:4px}
+.seg button,.nav button{font:600 16px Inter,sans-serif;border:0;border-radius:10px;min-height:44px;background:transparent;color:var(--ink);cursor:pointer}
+.seg button.on{background:var(--ink);color:var(--bg)}
+.nav{display:flex;gap:6px;margin:12px 0 14px;border-bottom:1px solid var(--line)}
+.nav button{border-radius:0;padding:0 10px;border-bottom:3px solid transparent;color:var(--mut)}
+.nav button.on{color:var(--ink);border-bottom-color:var(--acc)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.search{position:sticky;top:0;z-index:2;background:var(--bg);padding:4px 0 10px}
+.search input{width:100%;font-size:18px;padding:14px 16px;border-radius:14px;border:2px solid var(--ink);background:var(--card);color:var(--ink)}
+.hint{font-size:13px;color:var(--mut);margin-top:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:var(--acc);color:#fff;border-radius:99px;padding:4px 6px 4px 12px;font-size:14px;margin-top:8px}
+.chip button{border:0;background:rgba(255,255,255,.25);color:#fff;border-radius:99px;width:28px;height:28px;font-size:16px;cursor:pointer}
+.res{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:8px;color:var(--ink);font:inherit;cursor:pointer}
+.res b{font-size:17px;display:block}
+.res span{color:var(--mut);font-size:14px;display:block}
+.res .id{font-family:"Space Grotesk",sans-serif;color:var(--ink);white-space:nowrap}
+.empty{background:var(--card);border:1px dashed var(--line);border-radius:14px;padding:22px;text-align:center;color:var(--mut)}
+.empty strong{display:block;color:var(--ink);font-size:18px;margin-bottom:4px}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.kpi .num{font-size:clamp(26px,8vw,36px);line-height:1;font-weight:700}
+.kpi small{color:var(--mut);font-size:13px}
+h2{font-size:18px;margin:18px 0 8px}
+.bars{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px 14px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:9px 0;border-bottom:1px solid var(--line);background:none;border-left:0;border-right:0;border-top:0;width:100%;text-align:left;font:inherit;color:var(--ink);cursor:pointer}
+.row:last-child{border-bottom:0}
+.row .n{font-family:"Space Grotesk",sans-serif;font-weight:700;white-space:nowrap}
+.row .t{grid-column:1/-1;height:8px;background:var(--line);border-radius:4px;overflow:hidden}
+.row .t i{display:block;height:100%;background:var(--bar);border-radius:4px}
+select{width:100%;font-size:16px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:44px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:12px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);font:600 16px Inter,sans-serif;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink)}
+.btn.warn{background:transparent;color:var(--acc);border-color:var(--acc)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.note{font-size:14px;color:var(--mut)}
+.sheet{position:fixed;inset:0;z-index:10;background:rgba(6,34,46,.55);display:none;align-items:flex-end;justify-content:center}
+.sheet.on{display:flex}
+.panel{background:var(--bg);width:100%;max-width:760px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:16px 16px calc(24px + env(safe-area-inset-bottom))}
+.panel h3{font-family:"Space Grotesk",sans-serif;font-size:26px;line-height:1.1;margin:4px 0 2px}
+dl{margin:12px 0 0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px 14px}
+dl div{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr);gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+dl div:last-child{border-bottom:0}
+dt{color:var(--mut);font-size:14px}dd{margin:0;overflow-wrap:anywhere}
+.top{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.badge{display:inline-block;background:var(--acc);color:#fff;font-size:12px;border-radius:6px;padding:1px 8px;margin-left:6px;vertical-align:2px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;display:none;z-index:20}
+@media(max-width:420px){dl div{grid-template-columns:1fr;gap:0}}
+@media(prefers-reduced-motion:no-preference){.panel{animation:up .18s ease-out}@keyframes up{from{transform:translateY(30px);opacity:.6}}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Tra cứu cư trú</h1>
+  <p class="sub">Dữ liệu chỉ được đọc và lưu trên chính điện thoại này, không gửi đi đâu.</p>
+  <div class="seg" id="seg">
+    <button data-s="tt" class="on">Thường trú</button>
+    <button data-s="tm">Tạm trú</button>
+  </div>
+  <div class="nav" id="nav">
+    <button data-v="search" class="on">Tra cứu</button>
+    <button data-v="stats">Thống kê</button>
+    <button data-v="data">Dữ liệu</button>
+  </div>
+  <main id="view"></main>
+</div>
+<div class="sheet" id="sheet"><div class="panel" id="panel"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const SECT = {tt:"Thường trú", tm:"Tạm trú"};
+const st = {sec:"tt", view:"search", q:"", filter:null, statCol:null, db:{tt:null, tm:null}};
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm = s => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/đ/g,"d").replace(/Đ/g,"D").toLowerCase().replace(/\s+/g," ").trim();
+const toast = m => {const t=$("toast");t.textContent=m;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",1800)};
+
+/* ---------- đọc file .xlsx (tự giải nén, không cần thư viện, không cần mạng) ---------- */
+async function inflate(u8){
+  const ds = new DecompressionStream("deflate-raw");
+  const buf = await new Response(new Blob([u8]).stream().pipeThrough(ds)).arrayBuffer();
+  return new Uint8Array(buf);
+}
+async function unzip(ab){
+  const v = new DataView(ab), u = new Uint8Array(ab), out = {};
+  let e = -1;
+  for (let i = u.length - 22; i >= Math.max(0, u.length - 70000); i--) if (v.getUint32(i, true) === 0x06054b50) {e = i; break;}
+  if (e < 0) throw new Error("Không phải file .xlsx hợp lệ");
+  const n = v.getUint16(e + 10, true); let p = v.getUint32(e + 16, true);
+  const dec = new TextDecoder();
+  for (let k = 0; k < n; k++) {
+    const method = v.getUint16(p + 10, true), csize = v.getUint32(p + 20, true);
+    const nl = v.getUint16(p + 28, true), xl = v.getUint16(p + 30, true), cl = v.getUint16(p + 32, true), lo = v.getUint32(p + 42, true);
+    const name = dec.decode(u.subarray(p + 46, p + 46 + nl));
+    out[name] = {method, csize, lo};
+    p += 46 + nl + xl + cl;
+  }
+  out.read = async name => {
+    const f = out[name]; if (!f) return null;
+    const ln = v.getUint16(f.lo + 26, true), le = v.getUint16(f.lo + 28, true);
+    const data = u.subarray(f.lo + 30 + ln + le, f.lo + 30 + ln + le + f.csize);
+    return dec.decode(f.method === 0 ? data : await inflate(data));
+  };
+  return out;
+}
+const ent = s => s.replace(/&(#x[0-9a-f]+|#\d+|lt|gt|amp|quot|apos);/gi, (m, g) => {
+  if (g[0] === "#") return String.fromCodePoint(g[1].toLowerCase() === "x" ? parseInt(g.slice(2), 16) : parseInt(g.slice(1), 10));
+  return {lt:"<", gt:">", amp:"&", quot:'"', apos:"'"}[g.toLowerCase()];
+});
+const colIdx = ref => {let n = 0; for (const ch of ref.replace(/\d+/g, "")) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1;};
+async function readXlsx(ab){
+  const z = await unzip(ab);
+  let sheetPath = "xl/worksheets/sheet1.xml";
+  const wb = await z.read("xl/workbook.xml"), rels = await z.read("xl/_rels/workbook.xml.rels");
+  if (wb && rels) {
+    const rid = (wb.match(/<sheet\b[^>]*\br:id="([^"]+)"/) || [])[1];
+    const re = new RegExp('<Relationship\\b[^>]*Id="' + rid + '"[^>]*>');
+    const m = rels.match(re), t = m && (m[0].match(/Target="([^"]+)"/) || [])[1];
+    if (t) sheetPath = t.startsWith("/") ? t.slice(1) : "xl/" + t.replace(/^\.\//, "");
+  }
+  const ss = [], sx = await z.read("xl/sharedStrings.xml");
+  if (sx) for (const m of sx.matchAll(/<si>([\s\S]*?)<\/si>/g)) {
+    let s = ""; for (const t of m[1].matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)) s += t[1];
+    ss.push(ent(s));
+  }
+  const sh = await z.read(sheetPath); if (!sh) throw new Error("Không đọc được sheet đầu tiên");
+  const rows = [];
+  for (const rm of sh.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
+    const row = [];
+    for (const cm of rm[1].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+      const a = cm[1], body = cm[2] || "";
+      const r = (a.match(/\br="([A-Z]+)\d+"/) || [])[1], t = (a.match(/\bt="(\w+)"/) || [])[1];
+      let val = "";
+      if (t === "inlineStr") { for (const x of body.matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)) val += ent(x[1]); }
+      else { const vm = body.match(/<v>([\s\S]*?)<\/v>/); if (vm) val = t === "s" ? (ss[+vm[1]] ?? "") : ent(vm[1]); }
+      row[r ? colIdx(r) : row.length] = val;
+    }
+    rows.push(Array.from(row, x => x ?? ""));
+  }
+  return rows;
+}
+function readCsv(text){
+  const rows = [], d = text.indexOf(";") > -1 && text.indexOf(";") < (text.indexOf(",") + 1 || 1e9) ? ";" : ",";
+  let row = [], f = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"' && text[i+1] === '"') {f += '"'; i++;} else if (c === '"') q = false; else f += c; }
+    else if (c === '"') q = true; else if (c === d) {row.push(f); f = "";}
+    else if (c === "\n" || c === "\r") { if (c === "\r" && text[i+1] === "\n") i++; row.push(f); rows.push(row); row = []; f = ""; }
+    else f += c;
+  }
+  if (f || row.length) {row.push(f); rows.push(row);}
+  return rows;
+}
+
+/* ---------- chuẩn hoá dữ liệu ---------- */
+const serialToDate = n => {const d = new Date(Math.round((n - 25569) * 864e5)); return String(d.getUTCDate()).padStart(2,"0") + "/" + String(d.getUTCMonth()+1).padStart(2,"0") + "/" + d.getUTCFullYear();};
+function build(raw, fileName){
+  let h = raw.findIndex((r, i) => i < 15 && r.some(c => norm(c) === "ho ten"));
+  if (h < 0) h = 0;
+  const headers = raw[h].map(x => String(x).trim());
+  const hn = headers.map(norm);
+  const rows = raw.slice(h + 1).filter(r => r.some(c => String(c).trim() !== "")).map(r => headers.map((_, i) => {
+    let v = String(r[i] ?? "").trim(); const k = hn[i];
+    if (/^\d+(\.\d+)?$/.test(v)) {
+      if (k.includes("ngay") && +v > 1000 && +v < 80000) v = serialToDate(+v);
+      else if (/can cuoc|ddcn|cccd|dinh danh/.test(k) && v.length < 12 && v.length >= 9) v = v.padStart(12, "0");
+      else if (k.includes("cmnd") && v.length === 8) v = v.padStart(9, "0");
+    }
+    return v;
+  }));
+  return {fileName, at: new Date().toLocaleString("vi-VN"), headers, rows, sample: false};
+}
+function prep(d){
+  if (!d) return null;
+  const hn = d.headers.map(norm), find = (...ks) => { for (const k of ks) { const i = hn.indexOf(k); if (i > -1) return i; } for (const k of ks) { const i = hn.findIndex(x => x.includes(k)); if (i > -1) return i; } return -1; };
+  d.c = {
+    ten: find("ho ten"), ns: find("ngay sinh"), gt: find("gioi tinh"),
+    id: find("so can cuoc/so ddcn", "so dinh danh", "so ddcn", "so cccd", "can cuoc"),
+    hs: find("so ho so cu tru"), dc: find("dia chi thuong tru", "noi o hien tai", "dia chi", "noi tam tru"),
+    qh: find("moi quan he voi chu ho"), tt: find("trang thai cu tru")
+  };
+  d.idx = d.rows.map(r => norm(r.join(" ")));
+  return d;
+}
+function age(s){
+  const m = String(s).match(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/) || String(s).match(/^(\d{4})$/);
+  if (!m) return null;
+  const now = new Date();
+  if (m.length === 2) return now.getFullYear() - +m[1];
+  let a = now.getFullYear() - +m[3];
+  if (now.getMonth() + 1 < +m[2] || (now.getMonth() + 1 === +m[2] && now.getDate() < +m[1])) a--;
+  return a;
+}
+
+/* ---------- lưu trên máy (IndexedDB) ---------- */
+let idb = null;
+function openDb(){ return new Promise(res => { try { const r = indexedDB.open("tracuu-cutru", 1); r.onupgradeneeded = () => r.result.createObjectStore("kho"); r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch(e) { res(null); } }); }
+function dbGet(k){ return new Promise(res => { try { const q = idb.transaction("kho").objectStore("kho").get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); } catch(e) { res(null); } }); }
+function dbPut(k, v){ return new Promise(res => { try { const t = idb.transaction("kho", "readwrite"); v === null ? t.objectStore("kho").delete(k) : t.objectStore("kho").put(v, k); t.oncomplete = () => res(true); t.onerror = () => res(false); } catch(e) { res(false); } }); }
+const strip = d => d && ({fileName:d.fileName, at:d.at, headers:d.headers, rows:d.rows, sample:d.sample});
+
+/* ---------- dữ liệu mẫu (bịa) ---------- */
+function sample(sec){
+  const ho = ["Nguyễn","Trần","Lê","Phạm","Hoàng","Võ","Đặng","Bùi"], dem = ["Văn","Thị","Minh","Ngọc","Hữu","Thanh"], ten = ["An","Bình","Chi","Dũng","Hà","Khoa","Lan","Mai","Nam","Phúc","Quân","Tâm","Uyên","Vy"];
+  const headers = ["STT","Họ Tên","Ngày sinh","Giới tính","Số Căn Cước/Số ĐDCN","Dân tộc","Tôn giáo","Địa chỉ thường trú","Số hồ sơ cư trú","Họ tên chủ hộ","Mối quan hệ với chủ hộ","Trạng thái cư trú"];
+  const rows = []; let s = sec === "tt" ? 7 : 3, stt = 0;
+  const rnd = n => (s = (s * 9301 + 49297) % 233280, Math.floor(s / 233280 * n));
+  for (let h = 0; h < (sec === "tt" ? 18 : 9); h++) {
+    const fam = ho[rnd(8)], hs = "MAU-" + (sec === "tt" ? "TT" : "TM") + String(h + 1).padStart(3, "0"), n = 1 + rnd(5);
+    let chu = "";
+    for (let k = 0; k < n; k++) {
+      const gt = rnd(2) ? "Nam" : "Nữ", yr = k === 0 ? 1960 + rnd(30) : k === 1 ? 1965 + rnd(30) : 1995 + rnd(30);
+      const name = (k === 1 ? ho[rnd(8)] : fam) + " " + (gt === "Nữ" ? "Thị" : dem[rnd(6)]) + " " + ten[rnd(14)];
+      if (!k) chu = name;
+      rows.push([String(++stt), name, String(1 + rnd(28)).padStart(2,"0") + "/" + String(1 + rnd(12)).padStart(2,"0") + "/" + Math.min(yr, 2025), gt,
+        "0790" + String(100000000 + rnd(899999999)).slice(0, 8), rnd(10) ? "Kinh" : "Hoa", ["Không","Không","Không","Phật giáo","Công giáo"][rnd(5)],
+        "Số " + (h + 1) + " Đường Mẫu, Khu phố " + (1 + rnd(4)), hs, chu, k === 0 ? "Chủ hộ" : k === 1 ? "Vợ/Chồng" : "Con", SECT[sec]]);
+    }
+  }
+  return {fileName:"Dữ liệu mẫu (bịa)", at:new Date().toLocaleString("vi-VN"), headers, rows, sample:true};
+}
+
+/* ---------- giao diện ---------- */
+const cur = () => st.db[st.sec];
+function render(){
+  document.querySelectorAll("#seg button").forEach(b => b.classList.toggle("on", b.dataset.s === st.sec));
+  document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("on", b.dataset.v === st.view));
+  const d = cur(), v = $("view");
+  if (!d && st.view !== "data") {
+    v.innerHTML = `<div class="empty"><strong>Chưa có dữ liệu ${esc(SECT[st.sec].toLowerCase())}</strong>Vào mục Dữ liệu để chọn file Excel.<div class="btns" style="justify-content:center"><button class="btn" data-go="data">Chọn file</button><button class="btn ghost" data-sample="1">Thử dữ liệu mẫu</button></div></div>`;
+    return;
+  }
+  if (st.view === "search") renderSearch(d);
+  else if (st.view === "stats") renderStats(d);
+  else renderData(d);
+}
+function line(d, r){
+  const g = i => i > -1 ? r[i] : "";
+  return [g(d.c.ns), g(d.c.gt), g(d.c.qh)].filter(Boolean).join(" · ");
+}
+function renderSearch(d){
+  const v = $("view");
+  if (!v.querySelector("#q")) {
+    v.innerHTML = `<div class="search"><input id="q" type="search" inputmode="search" autocomplete="off" placeholder="Tên, số định danh, số hồ sơ, địa chỉ…" value="${esc(st.q)}"><div class="hint">Gõ có dấu hay không dấu đều được. Gõ nhiều từ để thu hẹp, ví dụ: <em>lan 1990</em>.</div><div id="chip"></div></div><div id="list"></div>`;
+    $("q").addEventListener("input", e => { st.q = e.target.value; drawList(); });
+  }
+  drawList();
+}
+function drawList(){
+  const d = cur(), q = norm(st.q), toks = q ? q.split(" ") : [], list = $("list");
+  $("chip").innerHTML = st.filter ? `<span class="chip">${esc(st.filter.label)}: ${esc(st.filter.val || "(trống)")}<button aria-label="Bỏ lọc" id="unf">×</button></span>` : "";
+  if (st.filter) $("unf").onclick = () => { st.filter = null; drawList(); };
+  if (!toks.length && !st.filter) {
+    list.innerHTML = `<div class="empty"><strong>${d.rows.length.toLocaleString("vi-VN")} nhân khẩu ${esc(SECT[st.sec].toLowerCase())}</strong>Bắt đầu gõ để tìm.${d.sample ? '<br><span class="badge">dữ liệu mẫu</span>' : ""}</div>`;
+    return;
+  }
+  const hits = [];
+  for (let i = 0; i < d.rows.length; i++) {
+    if (st.filter && d.rows[i][st.filter.col] !== st.filter.val) continue;
+    if (toks.every(t => d.idx[i].includes(t))) hits.push(i);
+  }
+  const max = 80;
+  list.innerHTML = `<p class="note">${hits.length.toLocaleString("vi-VN")} kết quả${hits.length > max ? `, hiện ${max} đầu tiên` : ""}</p>` +
+    hits.slice(0, max).map(i => { const r = d.rows[i]; return `<button class="res" data-i="${i}"><b>${esc(d.c.ten > -1 ? r[d.c.ten] : r[0])}</b><span>${esc(line(d, r))}</span>${d.c.id > -1 && r[d.c.id] ? `<span class="id">${esc(r[d.c.id])}</span>` : ""}${d.c.dc > -1 ? `<span>${esc(r[d.c.dc])}</span>` : ""}</button>`; }).join("") +
+    (hits.length ? "" : `<div class="empty"><strong>Không tìm thấy</strong>Thử bớt từ hoặc kiểm tra lại số.</div>`);
+}
+function openPerson(i){
+  const d = cur(), r = d.rows[i], p = $("panel");
+  const fields = d.headers.map((h, k) => [h, r[k]]).filter(([h, v]) => h && v !== "");
+  let fam = "";
+  if (d.c.hs > -1 && r[d.c.hs]) {
+    const mem = []; d.rows.forEach((x, k) => { if (k !== i && x[d.c.hs] === r[d.c.hs]) mem.push(k); });
+    if (mem.length) fam = `<h2>Cùng hồ sơ cư trú (${mem.length + 1} người)</h2>` + mem.map(k => `<button class="res" data-i="${k}"><b>${esc(d.rows[k][d.c.ten])}</b><span>${esc(line(d, d.rows[k]))}</span></button>`).join("");
+  }
+  const a = d.c.ns > -1 ? age(r[d.c.ns]) : null;
+  p.innerHTML = `<div class="top"><button class="btn ghost" id="cls">Đóng</button><button class="btn" id="cpy">Sao chép</button></div>
+    <h3>${esc(d.c.ten > -1 ? r[d.c.ten] : "Chi tiết")}</h3><div class="note">${esc(SECT[st.sec])}${a !== null ? " · " + a + " tuổi" : ""}</div>
+    <dl>${fields.map(([h, v]) => `<div><dt>${esc(h)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>${fam}`;
+  $("sheet").classList.add("on"); p.scrollTop = 0;
+  $("cls").onclick = () => $("sheet").classList.remove("on");
+  $("cpy").onclick = async () => { try { await navigator.clipboard.writeText(fields.map(([h, v]) => h + ": " + v).join("\n")); toast("Đã sao chép"); } catch(e) { toast("Không sao chép được trên trình duyệt này"); } };
+}
+function renderStats(d){
+  const v = $("view"), n = d.rows.length;
+  const hs = d.c.hs > -1 ? new Set(d.rows.map(r => r[d.c.hs]).filter(Boolean)).size : null;
+  const cnt = (col) => { const m = new Map(); d.rows.forEach(r => { const k = r[col] || ""; m.set(k, (m.get(k) || 0) + 1); }); return [...m].sort((a, b) => b[1] - a[1]); };
+  let nam = 0, nu = 0; if (d.c.gt > -1) d.rows.forEach(r => { const g = norm(r[d.c.gt]); if (g === "nam") nam++; else if (g === "nu") nu++; });
+  const groups = [["Dưới 6 tuổi",0,5],["6–14 tuổi",6,14],["15–17 tuổi",15,17],["18–35 tuổi",18,35],["36–59 tuổi",36,59],["Từ 60 tuổi",60,200]];
+  const ag = groups.map(() => 0); let noAge = 0;
+  if (d.c.ns > -1) d.rows.forEach(r => { const a = age(r[d.c.ns]); if (a === null) noAge++; else groups.forEach((g, k) => { if (a >= g[1] && a <= g[2]) ag[k]++; }); });
+  const under18 = ag[0] + ag[1] + ag[2];
+  if (st.statCol === null || st.statCol >= d.headers.length) st.statCol = d.c.tt > -1 ? d.c.tt : d.c.gt > -1 ? d.c.gt : 0;
+  const bars = (arr, total, colForFilter) => `<div class="bars">${arr.map(([k, c]) => `<button class="row" ${colForFilter !== undefined ? `data-fc="${colForFilter}" data-fv="${esc(k)}"` : "disabled"}><span>${esc(k || "(trống)")}</span><span class="n">${c.toLocaleString("vi-VN")} <small class="note">${(c / total * 100).toFixed(1)}%</small></span><span class="t"><i style="width:${(c / (arr[0] ? arr[0][1] : 1) * 100).toFixed(1)}%"></i></span></button>`).join("")}</div>`;
+  const top = cnt(st.statCol), shown = top.slice(0, 30), rest = top.slice(30).reduce((s, x) => s + x[1], 0);
+  v.innerHTML = `<div class="kpis">
+      <div class="kpi"><div class="num">${n.toLocaleString("vi-VN")}</div><small>Nhân khẩu</small></div>
+      <div class="kpi"><div class="num">${hs !== null ? hs.toLocaleString("vi-VN") : "–"}</div><small>Hồ sơ cư trú (hộ)</small></div>
+      <div class="kpi"><div class="num">${nam.toLocaleString("vi-VN")} / ${nu.toLocaleString("vi-VN")}</div><small>Nam / Nữ</small></div>
+      <div class="kpi"><div class="num">${under18.toLocaleString("vi-VN")}</div><small>Dưới 18 tuổi</small></div>
+    </div>
+    ${d.c.ns > -1 ? `<h2>Theo độ tuổi</h2>${bars(groups.map((g, k) => [g[0], ag[k]]), n)}${noAge ? `<p class="note">${noAge} người không đọc được ngày sinh.</p>` : ""}` : ""}
+    <h2>Thống kê theo cột</h2>
+    <select id="sc" aria-label="Chọn cột thống kê">${d.headers.map((h, k) => `<option value="${k}" ${k === st.statCol ? "selected" : ""}>${esc(h || "Cột " + (k + 1))}</option>`).join("")}</select>
+    <p class="note">${top.length.toLocaleString("vi-VN")} giá trị khác nhau. Chạm vào một dòng để xem danh sách người.</p>
+    ${bars(shown, n, st.statCol)}${rest ? `<p class="note">Còn ${top.length - 30} giá trị khác, tổng ${rest.toLocaleString("vi-VN")} người.</p>` : ""}
+    ${d.sample ? '<p class="note"><span class="badge">dữ liệu mẫu</span> Số liệu trên là dữ liệu bịa để thử.</p>' : ""}`;
+  $("sc").onchange = e => { st.statCol = +e.target.value; renderStats(d); };
+}
+function renderData(d){
+  const box = sec => { const x = st.db[sec]; return `<div class="card"><div class="top"><strong>${esc(SECT[sec])}</strong>${x && x.sample ? '<span class="badge">mẫu</span>' : ""}</div>
+    <p class="note">${x ? `${esc(x.fileName)} · ${x.rows.length.toLocaleString("vi-VN")} dòng · ${x.headers.length} cột · nạp lúc ${esc(x.at)}` : "Chưa có dữ liệu."}</p>
+    <div class="btns"><label class="btn">${x ? "Thay file mới" : "Chọn file Excel"}<input type="file" accept=".xlsx,.csv" data-f="${sec}" hidden></label>
+    ${x ? `<button class="btn warn" data-del="${sec}">Xoá khỏi máy</button>` : `<button class="btn ghost" data-sample="${sec}">Dùng dữ liệu mẫu</button>`}</div></div>`; };
+  $("view").innerHTML = box("tt") + box("tm") + `<div class="card"><strong>Lưu ý bảo mật</strong><p class="note">File được đọc ngay trên điện thoại và lưu trong bộ nhớ của trình duyệt trên máy này. Ứng dụng không gửi dữ liệu đi đâu. Nên đặt mã khoá cho iPhone và bấm "Xoá khỏi máy" khi không còn cần dùng. Thay file mới sẽ ghi đè dữ liệu cũ. Hỗ trợ .xlsx (sheet đầu tiên) và .csv.</p></div>`;
+}
+async function load(sec, file){
+  toast("Đang đọc " + file.name + "…");
+  try {
+    const raw = /\.csv$/i.test(file.name) ? readCsv(await file.text()) : await readXlsx(await file.arrayBuffer());
+    if (!raw.length) throw new Error("File trống");
+    const d = build(raw, file.name);
+    st.db[sec] = prep(d); await dbPut(sec, strip(d));
+    st.sec = sec; st.filter = null; st.statCol = null; st.view = "search"; $("view").innerHTML = ""; render();
+    toast(`Đã nạp ${d.rows.length.toLocaleString("vi-VN")} dòng`);
+  } catch (e) { toast("Lỗi: " + e.message); }
+}
+
+/* ---------- sự kiện ---------- */
+$("seg").onclick = e => { const b = e.target.closest("button"); if (!b) return; st.sec = b.dataset.s; st.filter = null; st.statCol = null; $("view").innerHTML = ""; render(); };
+$("nav").onclick = e => { const b = e.target.closest("button"); if (!b) return; st.view = b.dataset.v; $("view").innerHTML = ""; render(); };
+document.addEventListener("click", async e => {
+  const t = e.target.closest("[data-i],[data-go],[data-sample],[data-del],[data-fc]");
+  if (!t) { if (e.target.id === "sheet") $("sheet").classList.remove("on"); return; }
+  if (t.dataset.i !== undefined) openPerson(+t.dataset.i);
+  else if (t.dataset.go) { st.view = t.dataset.go; $("view").innerHTML = ""; render(); }
+  else if (t.dataset.sample) { const s = t.dataset.sample === "1" ? st.sec : t.dataset.sample; const d = sample(s); st.db[s] = prep(d); await dbPut(s, strip(d)); st.sec = s; st.view = "search"; $("view").innerHTML = ""; render(); }
+  else if (t.dataset.del) { st.db[t.dataset.del] = null; await dbPut(t.dataset.del, null); render(); toast("Đã xoá dữ liệu " + SECT[t.dataset.del].toLowerCase()); }
+  else if (t.dataset.fc !== undefined) { const d = cur(); st.filter = {col:+t.dataset.fc, val:t.dataset.fv, label:d.headers[+t.dataset.fc]}; st.q = ""; st.view = "search"; $("view").innerHTML = ""; render(); }
+});
+document.addEventListener("change", e => { if (e.target.dataset && e.target.dataset.f && e.target.files[0]) load(e.target.dataset.f, e.target.files[0]); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") $("sheet").classList.remove("on"); });
+
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch(e) {}
+(async () => {
+  idb = await openDb();
+  if (idb) for (const s of ["tt", "tm"]) st.db[s] = prep(await dbGet(s));
+  render();
+})();
+}
+</script>
+</body>
+</html>
