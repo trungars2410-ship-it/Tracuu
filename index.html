@@ -203,6 +203,18 @@ async function readXlsx(ab, progress){
       vmB.forEach((v, i) => { const ri = fmB[v], img = ri > -1 && rvs[ri] > -1 ? rels[rvs[ri]] : null; vmImg[i + 1] = img; });
     }
   } catch (e) {}
+  // ảnh nhúng trong ô kiểu WPS Office: =DISPIMG("ID_...",1) + xl/cellimages.xml
+  const wpsImg = {};
+  try {
+    const ci = await z.read("xl/cellimages.xml");
+    if (ci) {
+      const crels = await relsOf(z, "xl/cellimages.xml");
+      for (const m of ci.matchAll(/<(?:\w+:)?cellImage\b[\s\S]*?<\/(?:\w+:)?cellImage>/g)) {
+        const nm = (m[0].match(/<(?:\w+:)?cNvPr\b[^>]*\bname="([^"]+)"/) || [])[1], em = (m[0].match(/<(?:\w+:)?blip\b[^>]*\br:embed="([^"]+)"/) || [])[1];
+        if (nm && em && crels[em]) wpsImg[nm] = crels[em].t;
+      }
+    }
+  } catch (e) {}
   const out = [], media = new Set();
   for (const sh0 of sheets) {
     const sh = await z.read(sh0.path); if (!sh) continue;
@@ -213,7 +225,9 @@ async function readXlsx(ab, progress){
         const a = cm[1], body = cm[2] || "";
         const r = (a.match(/\br="([A-Z]+)\d+"/) || [])[1], t = (a.match(/\bt="(\w+)"/) || [])[1], vm = +((a.match(/\bvm="(\d+)"/) || [])[1] || 0);
         let val = "";
+        const dm = body.match(/DISPIMG\((?:&quot;|")([^&"]+)(?:&quot;|")/);
         if (vm && vmImg[vm]) { val = IMG + vmImg[vm]; media.add(vmImg[vm]); }
+        else if (dm && wpsImg[dm[1]]) { val = IMG + wpsImg[dm[1]]; media.add(wpsImg[dm[1]]); }
         else if (t === "inlineStr") { for (const x of body.matchAll(/<(?:\w+:)?t\b[^>]*>([\s\S]*?)<\/(?:\w+:)?t>/g)) val += ent(x[1]); }
         else { const v = body.match(/<(?:\w+:)?v>([\s\S]*?)<\/(?:\w+:)?v>/); if (v) val = t === "s" ? (ss[+v[1]] ?? "") : t === "e" ? "" : ent(v[1]); }
         row[r ? colIdx(r) : row.length] = val;
@@ -410,14 +424,36 @@ function drawList(){
     list.innerHTML = `<div class="empty"><strong>${d.rows.length.toLocaleString("vi-VN")} nhân khẩu ${esc(SECT[st.sec].toLowerCase())}</strong>Bắt đầu gõ để tìm.${d.sample ? '<br><span class="badge">dữ liệu mẫu</span>' : ""}</div>`;
     return;
   }
+  // chấm điểm: đúng tên (kể cả dấu) > tên chứa cụm từ > đúng số định danh/hồ sơ > khớp ở cột khác (cha, mẹ, chủ hộ…)
+  const ql = st.q.normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim(), digits = /^[\d\s.\-]+$/.test(st.q.trim());
+  const qd = q.replace(/[\s.\-]/g, ""), w = x => " " + x + " ", hasDia = /[^\x00-\x7f]/.test(ql);
+  const idCols = [d.c.id, d.c.hs, d.headers.findIndex(h => norm(h) === "so cmnd")].filter(i => i > -1);
   const hits = [];
   for (let i = 0; i < d.rows.length; i++) {
-    if (st.filter && d.rows[i][st.filter.col] !== st.filter.val) continue;
-    if (toks.every(t => d.idx[i].includes(t))) hits.push(i);
+    const r = d.rows[i];
+    if (st.filter && r[st.filter.col] !== st.filter.val) continue;
+    if (!toks.every(t => d.idx[i].includes(t))) continue;
+    const name = d.c.ten > -1 ? String(r[d.c.ten]) : "", nn = norm(name), nl = name.normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
+    let sc = 10, where = "";
+    if (q && nl === ql) sc = 100;
+    else if (q && nn === q) sc = 90;
+    else if (digits && idCols.some(c => norm(r[c]).replace(/[\s.\-]/g, "") === qd)) sc = 95;
+    else if (q && w(nn).includes(w(q))) sc = nl.includes(ql) ? 80 : 75;
+    else if (toks.length && toks.every(t => w(nn).includes(" " + t))) sc = 60;
+    else if (digits && idCols.some(c => norm(r[c]).replace(/[\s.\-]/g, "").startsWith(qd))) sc = 55;
+    // gõ có dấu mà tên khác dấu (Thiện / Thiên) -> xếp vào nhóm "gần giống"
+    if (hasDia && sc >= 60 && sc < 95 && !ql.split(" ").every(t => w(nl).includes(" " + t))) sc = 45;
+    if (sc < 45 && q) { let k = d.headers.findIndex((h, j) => j !== d.c.ten && toks.every(t => norm(r[j]).includes(t))); if (k < 0) k = d.headers.findIndex((h, j) => j !== d.c.ten && toks.some(t => norm(r[j]).includes(t))); if (k > -1) where = d.headers[k]; }
+    hits.push([i, sc, where]);
   }
-  const max = 80;
-  list.innerHTML = `<p class="note">${hits.length.toLocaleString("vi-VN")} kết quả${hits.length > max ? `, hiện ${max} đầu tiên` : ""}</p>` +
-    hits.slice(0, max).map(i => { const r = d.rows[i], nr = st.notes[nkey(d, r)], ph = photo(d, r); return `<button class="res${ph ? " ph" : ""}" data-i="${i}">${ph ? `<img src="${ph}" alt="">` : ""}<b>${esc(d.c.ten > -1 ? r[d.c.ten] : r[0])}${hasRec(d, r) ? '<span class="badge">TA/TS</span>' : ""}${dqlExcel(d, r) ? '<span class="badge">DQL</span>' : ""}${nr && nr.note ? '<span class="badge k">Chưa xử lý</span>' : ""}</b><span>${esc(line(d, r))}</span>${d.c.id > -1 && r[d.c.id] ? `<span class="id">${esc(r[d.c.id])}</span>` : ""}${d.c.dc > -1 ? `<span>${esc(r[d.c.dc])}</span>` : ""}</button>`; }).join("") +
+  hits.sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+  const max = 80, good = hits.filter(h => h[1] >= 50).length;
+  const card = ([i, sc, where]) => { const r = d.rows[i], nr = st.notes[nkey(d, r)], ph = photo(d, r); return `<button class="res${ph ? " ph" : ""}" data-i="${i}">${ph ? `<img src="${ph}" alt="">` : ""}<b>${esc(d.c.ten > -1 ? r[d.c.ten] : r[0])}${hasRec(d, r) ? '<span class="badge">TA/TS</span>' : ""}${dqlExcel(d, r) ? '<span class="badge">DQL</span>' : ""}${nr && nr.note ? '<span class="badge k">Chưa xử lý</span>' : ""}</b><span>${esc(line(d, r))}</span>${d.c.id > -1 && r[d.c.id] ? `<span class="id">${esc(r[d.c.id])}</span>` : ""}${d.c.dc > -1 ? `<span>${esc(r[d.c.dc])}</span>` : ""}${where ? `<span class="note">Khớp ở cột: ${esc(where)}</span>` : ""}</button>`; };
+  const shown = hits.slice(0, max);
+  list.innerHTML = (hits.length ? `<p class="note">${good ? `<strong>${good.toLocaleString("vi-VN")}</strong> người đúng tên/số` : "Không có ai đúng tên/số"}${hits.length - good ? ` · ${(hits.length - good).toLocaleString("vi-VN")} người gần giống/có liên quan` : ""}${hits.length > max ? ` · hiện ${max} đầu tiên` : ""}</p>` : "") +
+    shown.filter(h => h[1] >= 50).map(card).join("") +
+    (shown.some(h => h[1] === 45) ? `<h2>Gần giống tên <span class="note">(khác dấu)</span></h2>` + shown.filter(h => h[1] === 45).map(card).join("") : "") +
+    (shown.some(h => h[1] < 45) ? `<h2>Có liên quan <span class="note">(tên xuất hiện ở cột cha, mẹ, vợ/chồng, chủ hộ…)</span></h2>` + shown.filter(h => h[1] < 45).map(card).join("") : "") +
     (hits.length ? "" : `<div class="empty"><strong>Không tìm thấy</strong>Thử bớt từ hoặc kiểm tra lại số.</div>`);
 }
 function openPerson(i, keep){
@@ -506,10 +542,10 @@ function renderStats(d){
 }
 function renderData(d){
   const box = sec => { const x = st.db[sec]; return `<div class="card"><div class="top"><strong>${esc(SECT[sec])}</strong>${x && x.sample ? '<span class="badge">mẫu</span>' : ""}</div>
-    <p class="note">${x ? `${esc(x.fileName)} · ${x.rows.length.toLocaleString("vi-VN")} dòng · ${x.headers.length} cột · nạp lúc ${esc(x.at)}${x.info ? "<br>" + esc(x.info) : ""}` : "Chưa có dữ liệu."}</p>
+    <p class="note">${x ? `${esc(x.fileName)} · ${x.rows.length.toLocaleString("vi-VN")} dòng · ${x.headers.length} cột · ${Object.keys(x.imgs || {}).length} ảnh · nạp lúc ${esc(x.at)}${x.info ? "<br>" + esc(x.info) : ""}` : "Chưa có dữ liệu."}</p>
     <div class="btns"><label class="btn">${x ? "Thay file mới" : "Chọn file Excel"}<input type="file" accept=".xlsx,.csv" data-f="${sec}" hidden></label>
     ${x ? `<button class="btn warn" data-del="${sec}">Xoá khỏi máy</button>` : `<button class="btn ghost" data-sample="${sec}">Dùng dữ liệu mẫu</button>`}</div></div>`; };
-  $("view").innerHTML = `<div class="card"><strong>Nạp cả file một lần</strong><p class="note">Chọn file Excel có nhiều sheet. App tự lấy sheet có tên chứa "Thường trú", "Tạm trú", "Nơi ở hiện tại" cho từng phần; các sheet khác (ví dụ "Tài khoản") bị bỏ qua.</p><div class="btns"><label class="btn">Chọn file Excel<input type="file" accept=".xlsx" data-f="all" hidden></label></div></div>` + SECS.map(box).join("") + `<div class="card"><strong>Lưu ý bảo mật</strong><p class="note">File được đọc ngay trên điện thoại và lưu trong bộ nhớ của trình duyệt trên máy này. Ứng dụng không gửi dữ liệu đi đâu. Nên đặt mã khoá cho iPhone và bấm "Xoá khỏi máy" khi không còn cần dùng. Thay file mới sẽ ghi đè dữ liệu cũ. Hỗ trợ .xlsx (đọc mọi sheet có cột "Họ Tên", tự gộp các sheet cùng tiêu đề) và .csv.</p><p class="note">Phiên bản 5</p><p class="note">Ghi chú và đánh dấu tiền án/tiền sự lưu riêng trên máy, giữ nguyên khi thay file Excel (khớp theo số định danh, nếu không có thì theo họ tên + ngày sinh).</p><div class="btns"><button class="btn warn" data-delnotes="1">Xoá toàn bộ ghi chú</button></div></div>`;
+  $("view").innerHTML = `<div class="card"><strong>Nạp cả file một lần</strong><p class="note">Chọn file Excel có nhiều sheet. App tự lấy sheet có tên chứa "Thường trú", "Tạm trú", "Nơi ở hiện tại" cho từng phần; các sheet khác (ví dụ "Tài khoản") bị bỏ qua.</p><div class="btns"><label class="btn">Chọn file Excel<input type="file" accept=".xlsx" data-f="all" hidden></label></div></div>` + SECS.map(box).join("") + `<div class="card"><strong>Lưu ý bảo mật</strong><p class="note">File được đọc ngay trên điện thoại và lưu trong bộ nhớ của trình duyệt trên máy này. Ứng dụng không gửi dữ liệu đi đâu. Nên đặt mã khoá cho iPhone và bấm "Xoá khỏi máy" khi không còn cần dùng. Thay file mới sẽ ghi đè dữ liệu cũ. Hỗ trợ .xlsx (đọc mọi sheet có cột "Họ Tên", tự gộp các sheet cùng tiêu đề) và .csv.</p><p class="note">Phiên bản 7</p><p class="note">Ghi chú và đánh dấu tiền án/tiền sự lưu riêng trên máy, giữ nguyên khi thay file Excel (khớp theo số định danh, nếu không có thì theo họ tên + ngày sinh).</p><div class="btns"><button class="btn warn" data-delnotes="1">Xoá toàn bộ ghi chú</button></div></div>`;
 }
 const sheetFor = (sec, sheets) => sheets.find(x => norm(x.name).includes(SHEETKEY[sec]));
 async function load(sec, file){
