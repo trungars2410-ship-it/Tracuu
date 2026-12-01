@@ -27,7 +27,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,-apple-s
 h1,.num{font-family:"Space Grotesk",-apple-system,sans-serif}
 h1{font-size:30px;line-height:1.05;margin:6px 0 2px;letter-spacing:-.5px}
 .sub{color:var(--mut);font-size:14px;margin:0 0 14px}
-.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px;gap:4px}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px;gap:4px}
 .seg button,.nav button{font:600 16px Inter,sans-serif;border:0;border-radius:10px;min-height:44px;background:transparent;color:var(--ink);cursor:pointer}
 .seg button.on{background:var(--ink);color:var(--bg)}
 .nav{display:flex;gap:6px;margin:12px 0 14px;border-bottom:1px solid var(--line)}
@@ -85,6 +85,7 @@ dt{color:var(--mut);font-size:14px}dd{margin:0;overflow-wrap:anywhere}
   <div class="seg" id="seg">
     <button data-s="tt" class="on">Thường trú</button>
     <button data-s="tm">Tạm trú</button>
+    <button data-s="no">Nơi ở HT</button>
   </div>
   <div class="nav" id="nav">
     <button data-v="search" class="on">Tra cứu</button>
@@ -98,12 +99,14 @@ dt{color:var(--mut);font-size:14px}dd{margin:0;overflow-wrap:anywhere}
 
 <script>
 {
-const SECT = {tt:"Thường trú", tm:"Tạm trú"};
-const st = {sec:"tt", view:"search", q:"", filter:null, statCol:null, db:{tt:null, tm:null}};
+const SECT = {tt:"Thường trú", tm:"Tạm trú", no:"Nơi ở hiện tại"};
+const SECS = ["tt", "tm", "no"];
+const SHEETKEY = {tt:"thuong tru", tm:"tam tru", no:"noi o"};
+const st = {sec:"tt", view:"search", q:"", filter:null, statCol:null, db:{tt:null, tm:null, no:null}};
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm = s => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/đ/g,"d").replace(/Đ/g,"D").toLowerCase().replace(/\s+/g," ").trim();
-const toast = m => {const t=$("toast");t.textContent=m;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",1800)};
+const toast = m => {const t=$("toast");t.textContent=m;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",3500)};
 
 /* ---------- đọc file .xlsx (tự giải nén, không cần thư viện, không cần mạng) ---------- */
 async function inflate(u8){
@@ -140,34 +143,41 @@ const ent = s => s.replace(/&(#x[0-9a-f]+|#\d+|lt|gt|amp|quot|apos);/gi, (m, g) 
 const colIdx = ref => {let n = 0; for (const ch of ref.replace(/\d+/g, "")) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1;};
 async function readXlsx(ab){
   const z = await unzip(ab);
-  let sheetPath = "xl/worksheets/sheet1.xml";
-  const wb = await z.read("xl/workbook.xml"), rels = await z.read("xl/_rels/workbook.xml.rels");
-  if (wb && rels) {
-    const rid = (wb.match(/<sheet\b[^>]*\br:id="([^"]+)"/) || [])[1];
-    const re = new RegExp('<Relationship\\b[^>]*Id="' + rid + '"[^>]*>');
-    const m = rels.match(re), t = m && (m[0].match(/Target="([^"]+)"/) || [])[1];
-    if (t) sheetPath = t.startsWith("/") ? t.slice(1) : "xl/" + t.replace(/^\.\//, "");
+  const wb = await z.read("xl/workbook.xml") || "", rels = await z.read("xl/_rels/workbook.xml.rels") || "";
+  const sheets = [];
+  for (const m of wb.matchAll(/<(?:\w+:)?sheet\b([^>]*)>/g)) {
+    const name = ent((m[1].match(/\bname="([^"]*)"/) || [])[1] || "Sheet");
+    const rid = (m[1].match(/\br:id="([^"]+)"/) || m[1].match(/\bid="([^"]+)"/) || [])[1];
+    const rm = rid && rels.match(new RegExp('<(?:\\w+:)?Relationship\\b[^>]*\\bId="' + rid + '"[^>]*>'));
+    const t = rm && (rm[0].match(/Target="([^"]+)"/) || [])[1];
+    if (t) sheets.push({name, path: t.startsWith("/") ? t.slice(1) : "xl/" + t.replace(/^\.\//, "")});
   }
+  if (!sheets.length) sheets.push({name: "Sheet1", path: "xl/worksheets/sheet1.xml"});
   const ss = [], sx = await z.read("xl/sharedStrings.xml");
-  if (sx) for (const m of sx.matchAll(/<si>([\s\S]*?)<\/si>/g)) {
-    let s = ""; for (const t of m[1].matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)) s += t[1];
+  if (sx) for (const m of sx.matchAll(/<(?:\w+:)?si\b[^>]*>([\s\S]*?)<\/(?:\w+:)?si>/g)) {
+    let s = ""; for (const t of m[1].matchAll(/<(?:\w+:)?t\b[^>]*>([\s\S]*?)<\/(?:\w+:)?t>/g)) s += t[1];
     ss.push(ent(s));
   }
-  const sh = await z.read(sheetPath); if (!sh) throw new Error("Không đọc được sheet đầu tiên");
-  const rows = [];
-  for (const rm of sh.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
-    const row = [];
-    for (const cm of rm[1].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
-      const a = cm[1], body = cm[2] || "";
-      const r = (a.match(/\br="([A-Z]+)\d+"/) || [])[1], t = (a.match(/\bt="(\w+)"/) || [])[1];
-      let val = "";
-      if (t === "inlineStr") { for (const x of body.matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)) val += ent(x[1]); }
-      else { const vm = body.match(/<v>([\s\S]*?)<\/v>/); if (vm) val = t === "s" ? (ss[+vm[1]] ?? "") : ent(vm[1]); }
-      row[r ? colIdx(r) : row.length] = val;
+  const out = [];
+  for (const sh0 of sheets) {
+    const sh = await z.read(sh0.path); if (!sh) continue;
+    const rows = [];
+    for (const rm of sh.matchAll(/<(?:\w+:)?row\b[^>]*?(?:\/>|>([\s\S]*?)<\/(?:\w+:)?row>)/g)) {
+      const row = [], body0 = rm[1] || "";
+      for (const cm of body0.matchAll(/<(?:\w+:)?c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?c>)/g)) {
+        const a = cm[1], body = cm[2] || "";
+        const r = (a.match(/\br="([A-Z]+)\d+"/) || [])[1], t = (a.match(/\bt="(\w+)"/) || [])[1];
+        let val = "";
+        if (t === "inlineStr") { for (const x of body.matchAll(/<(?:\w+:)?t\b[^>]*>([\s\S]*?)<\/(?:\w+:)?t>/g)) val += ent(x[1]); }
+        else { const vm = body.match(/<(?:\w+:)?v>([\s\S]*?)<\/(?:\w+:)?v>/); if (vm) val = t === "s" ? (ss[+vm[1]] ?? "") : ent(vm[1]); }
+        row[r ? colIdx(r) : row.length] = val;
+      }
+      rows.push(Array.from(row, x => x ?? ""));
     }
-    rows.push(Array.from(row, x => x ?? ""));
+    out.push({name: sh0.name, rows});
   }
-  return rows;
+  if (!out.length) throw new Error("Không đọc được sheet nào");
+  return out;
 }
 function readCsv(text){
   const rows = [], d = text.indexOf(";") > -1 && text.indexOf(";") < (text.indexOf(",") + 1 || 1e9) ? ";" : ",";
@@ -185,9 +195,23 @@ function readCsv(text){
 
 /* ---------- chuẩn hoá dữ liệu ---------- */
 const serialToDate = n => {const d = new Date(Math.round((n - 25569) * 864e5)); return String(d.getUTCDate()).padStart(2,"0") + "/" + String(d.getUTCMonth()+1).padStart(2,"0") + "/" + d.getUTCFullYear();};
-function build(raw, fileName){
-  let h = raw.findIndex((r, i) => i < 15 && r.some(c => norm(c) === "ho ten"));
-  if (h < 0) h = 0;
+function build(sheets, fileName){
+  // tìm các sheet có dòng tiêu đề "Họ Tên"; gộp các sheet cùng tiêu đề, nếu không thì lấy sheet nhiều dòng nhất
+  const found = sheets.map(s => {
+    let h = s.rows.findIndex((r, i) => i < 15 && r.some(c => norm(c) === "ho ten"));
+    return {...s, h, key: h > -1 ? s.rows[h].map(norm).join("|") : ""};
+  });
+  const ok = found.filter(s => s.h > -1);
+  let use, h, raw = [];
+  if (ok.length) {
+    const groups = {}; ok.forEach(s => (groups[s.key] = groups[s.key] || []).push(s));
+    use = Object.values(groups).sort((a, b) => b.reduce((n, s) => n + s.rows.length, 0) - a.reduce((n, s) => n + s.rows.length, 0))[0];
+    h = 0; raw = [use[0].rows[use[0].h]];
+    use.forEach(s => raw.push(...s.rows.slice(s.h + 1)));
+  } else {
+    use = [found.sort((a, b) => b.rows.length - a.rows.length)[0]]; h = 0; raw = use[0].rows;
+  }
+  const info = "Đọc từ sheet: " + use.map(s => s.name).join(", ") + (sheets.length > use.length ? " · bỏ qua: " + sheets.filter(s => !use.some(u => u.name === s.name)).map(s => s.name + " (" + s.rows.length + " dòng)").join(", ") : "");
   const headers = raw[h].map(x => String(x).trim());
   const hn = headers.map(norm);
   const rows = raw.slice(h + 1).filter(r => r.some(c => String(c).trim() !== "")).map(r => headers.map((_, i) => {
@@ -199,7 +223,7 @@ function build(raw, fileName){
     }
     return v;
   }));
-  return {fileName, at: new Date().toLocaleString("vi-VN"), headers, rows, sample: false};
+  return {fileName, at: new Date().toLocaleString("vi-VN"), headers, rows, sample: false, info};
 }
 function prep(d){
   if (!d) return null;
@@ -228,16 +252,16 @@ let idb = null;
 function openDb(){ return new Promise(res => { try { const r = indexedDB.open("tracuu-cutru", 1); r.onupgradeneeded = () => r.result.createObjectStore("kho"); r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch(e) { res(null); } }); }
 function dbGet(k){ return new Promise(res => { try { const q = idb.transaction("kho").objectStore("kho").get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); } catch(e) { res(null); } }); }
 function dbPut(k, v){ return new Promise(res => { try { const t = idb.transaction("kho", "readwrite"); v === null ? t.objectStore("kho").delete(k) : t.objectStore("kho").put(v, k); t.oncomplete = () => res(true); t.onerror = () => res(false); } catch(e) { res(false); } }); }
-const strip = d => d && ({fileName:d.fileName, at:d.at, headers:d.headers, rows:d.rows, sample:d.sample});
+const strip = d => d && ({fileName:d.fileName, at:d.at, headers:d.headers, rows:d.rows, sample:d.sample, info:d.info || ""});
 
 /* ---------- dữ liệu mẫu (bịa) ---------- */
 function sample(sec){
   const ho = ["Nguyễn","Trần","Lê","Phạm","Hoàng","Võ","Đặng","Bùi"], dem = ["Văn","Thị","Minh","Ngọc","Hữu","Thanh"], ten = ["An","Bình","Chi","Dũng","Hà","Khoa","Lan","Mai","Nam","Phúc","Quân","Tâm","Uyên","Vy"];
   const headers = ["STT","Họ Tên","Ngày sinh","Giới tính","Số Căn Cước/Số ĐDCN","Dân tộc","Tôn giáo","Địa chỉ thường trú","Số hồ sơ cư trú","Họ tên chủ hộ","Mối quan hệ với chủ hộ","Trạng thái cư trú"];
-  const rows = []; let s = sec === "tt" ? 7 : 3, stt = 0;
+  const rows = []; let s = {tt:7, tm:3, no:5}[sec], stt = 0;
   const rnd = n => (s = (s * 9301 + 49297) % 233280, Math.floor(s / 233280 * n));
   for (let h = 0; h < (sec === "tt" ? 18 : 9); h++) {
-    const fam = ho[rnd(8)], hs = "MAU-" + (sec === "tt" ? "TT" : "TM") + String(h + 1).padStart(3, "0"), n = 1 + rnd(5);
+    const fam = ho[rnd(8)], hs = "MAU-" + sec.toUpperCase() + String(h + 1).padStart(3, "0"), n = 1 + rnd(5);
     let chu = "";
     for (let k = 0; k < n; k++) {
       const gt = rnd(2) ? "Nam" : "Nữ", yr = k === 0 ? 1960 + rnd(30) : k === 1 ? 1965 + rnd(30) : 1995 + rnd(30);
@@ -339,20 +363,29 @@ function renderStats(d){
 }
 function renderData(d){
   const box = sec => { const x = st.db[sec]; return `<div class="card"><div class="top"><strong>${esc(SECT[sec])}</strong>${x && x.sample ? '<span class="badge">mẫu</span>' : ""}</div>
-    <p class="note">${x ? `${esc(x.fileName)} · ${x.rows.length.toLocaleString("vi-VN")} dòng · ${x.headers.length} cột · nạp lúc ${esc(x.at)}` : "Chưa có dữ liệu."}</p>
+    <p class="note">${x ? `${esc(x.fileName)} · ${x.rows.length.toLocaleString("vi-VN")} dòng · ${x.headers.length} cột · nạp lúc ${esc(x.at)}${x.info ? "<br>" + esc(x.info) : ""}` : "Chưa có dữ liệu."}</p>
     <div class="btns"><label class="btn">${x ? "Thay file mới" : "Chọn file Excel"}<input type="file" accept=".xlsx,.csv" data-f="${sec}" hidden></label>
     ${x ? `<button class="btn warn" data-del="${sec}">Xoá khỏi máy</button>` : `<button class="btn ghost" data-sample="${sec}">Dùng dữ liệu mẫu</button>`}</div></div>`; };
-  $("view").innerHTML = box("tt") + box("tm") + `<div class="card"><strong>Lưu ý bảo mật</strong><p class="note">File được đọc ngay trên điện thoại và lưu trong bộ nhớ của trình duyệt trên máy này. Ứng dụng không gửi dữ liệu đi đâu. Nên đặt mã khoá cho iPhone và bấm "Xoá khỏi máy" khi không còn cần dùng. Thay file mới sẽ ghi đè dữ liệu cũ. Hỗ trợ .xlsx (sheet đầu tiên) và .csv.</p></div>`;
+  $("view").innerHTML = `<div class="card"><strong>Nạp cả file một lần</strong><p class="note">Chọn file Excel có nhiều sheet. App tự lấy sheet có tên chứa "Thường trú", "Tạm trú", "Nơi ở hiện tại" cho từng phần; các sheet khác (ví dụ "Tài khoản") bị bỏ qua.</p><div class="btns"><label class="btn">Chọn file Excel<input type="file" accept=".xlsx" data-f="all" hidden></label></div></div>` + SECS.map(box).join("") + `<div class="card"><strong>Lưu ý bảo mật</strong><p class="note">File được đọc ngay trên điện thoại và lưu trong bộ nhớ của trình duyệt trên máy này. Ứng dụng không gửi dữ liệu đi đâu. Nên đặt mã khoá cho iPhone và bấm "Xoá khỏi máy" khi không còn cần dùng. Thay file mới sẽ ghi đè dữ liệu cũ. Hỗ trợ .xlsx (đọc mọi sheet có cột "Họ Tên", tự gộp các sheet cùng tiêu đề) và .csv.</p><p class="note">Phiên bản 3</p></div>`;
 }
+const sheetFor = (sec, sheets) => sheets.find(x => norm(x.name).includes(SHEETKEY[sec]));
 async function load(sec, file){
   toast("Đang đọc " + file.name + "…");
   try {
-    const raw = /\.csv$/i.test(file.name) ? readCsv(await file.text()) : await readXlsx(await file.arrayBuffer());
-    if (!raw.length) throw new Error("File trống");
-    const d = build(raw, file.name);
-    st.db[sec] = prep(d); await dbPut(sec, strip(d));
-    st.sec = sec; st.filter = null; st.statCol = null; st.view = "search"; $("view").innerHTML = ""; render();
-    toast(`Đã nạp ${d.rows.length.toLocaleString("vi-VN")} dòng`);
+    const sheets = /\.csv$/i.test(file.name) ? [{name: "CSV", rows: readCsv(await file.text())}] : await readXlsx(await file.arrayBuffer());
+    if (!sheets.some(x => x.rows.length)) throw new Error("File trống");
+    const done = [];
+    for (const k of (sec === "all" ? SECS : [sec])) {
+      const m = sheetFor(k, sheets);
+      if (sec === "all" && !m) continue;
+      const d = build(m ? [m] : sheets, file.name);
+      st.db[k] = prep(d); await dbPut(k, strip(d));
+      done.push(SECT[k] + ": " + d.rows.length.toLocaleString("vi-VN"));
+    }
+    if (!done.length) throw new Error("Không thấy sheet nào tên Thường trú / Tạm trú / Nơi ở hiện tại");
+    if (sec !== "all") st.sec = sec; else if (!st.db[st.sec]) st.sec = SECS.find(k => st.db[k]);
+    st.filter = null; st.statCol = null; st.view = "data"; $("view").innerHTML = ""; render();
+    toast("Đã nạp · " + done.join(" · "));
   } catch (e) { toast("Lỗi: " + e.message); }
 }
 
@@ -375,7 +408,7 @@ if ("serviceWorker" in navigator && location.protocol === "https:") navigator.se
 try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch(e) {}
 (async () => {
   idb = await openDb();
-  if (idb) for (const s of ["tt", "tm"]) st.db[s] = prep(await dbGet(s));
+  if (idb) for (const s of SECS) st.db[s] = prep(await dbGet(s));
   render();
 })();
 }
