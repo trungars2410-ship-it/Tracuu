@@ -487,7 +487,7 @@ function openPerson(i, keep){
   const pho = $("pho"); if (pho) { if (pho.complete) fixR(pho); else pho.onload = () => fixR(pho);
     pho.onclick = () => { const z = document.createElement("div"); z.className = "zoom"; z.innerHTML = `<img src="${ph}" alt="" class="${pho.classList.contains("fix") ? "fix" : ""}">`; z.onclick = () => z.remove(); document.body.appendChild(z); }; }
   $("sheet").classList.add("on"); p.scrollTop = keep ? sc0 : 0;
-  $("cls").onclick = () => $("sheet").classList.remove("on");
+  $("cls").onclick = () => { $("sheet").classList.remove("on"); if (st.view === "notes") render(); };
   $("cpy").onclick = async () => { try { await navigator.clipboard.writeText(fields.map(([h, v]) => h + ": " + v).join("\n")); toast("Đã sao chép"); } catch(e) { toast("Không sao chép được trên trình duyệt này"); } };
 }
 function noteBlock(d, r){
@@ -509,16 +509,60 @@ function bindNote(d, r, i){
 function renderNotes(d){
   const all = Object.entries(st.notes).filter(([k, v]) => v.sec === st.sec);
   const pend = all.filter(([k, v]) => v.note);
-  const flag = [];
-  d.rows.forEach((r, i) => { if (hasRec(d, r) || dqlExcel(d, r)) { const nr = st.notes[nkey(d, r)] || {}; flag.push([nkey(d, r), {name: d.c.ten > -1 ? r[d.c.ten] : "", ns: d.c.ns > -1 ? r[d.c.ns] : "", id: d.c.id > -1 ? r[d.c.id] : "", flag: true, flagText: [mean(d.c.nta > -1 ? r[d.c.nta] : "") ? r[d.c.nta] : "", mean(d.c.nts > -1 ? r[d.c.nts] : "") ? r[d.c.nts] : "", dqlExcel(d, r) ? "Diện quản lý" + (d.c.dql > -1 && mean(r[d.c.dql]) ? ": " + r[d.c.dql] : "") : "", nr.flagText || ""].filter(Boolean).join(" · ")}]); } });
-  all.filter(([k, v]) => v.flag && d.keyIdx.get(k.slice(st.sec.length + 1)) === undefined).forEach(x => flag.push(x));
-  const list = st.noteTab === "pend" ? pend : flag;
+  const tabs = `<div class="seg" style="grid-template-columns:1fr 1fr;margin-bottom:12px"><button data-nt="pend" class="${st.noteTab === "pend" ? "on" : ""}">Chưa xử lý (${pend.length})</button><button data-nt="flag" class="${st.noteTab === "flag" ? "on" : ""}">TA/TS · DQL</button></div>`;
+  if (st.noteTab === "flag") { renderFlag(tabs); return; }
   const item = ([k, v]) => { const i = d.keyIdx.get(k.slice(st.sec.length + 1));
-    const body = `<b>${esc(v.name || "(không tên)")}${v.flag ? '<span class="badge">TA/TS</span>' : ""}</b><span>${esc([v.ns, v.id].filter(Boolean).join(" · "))}</span>${st.noteTab === "pend" ? `<span>${esc(v.note)}</span><span class="note">${esc(v.noteAt || "")}</span>` : (v.flagText ? `<span>${esc(v.flagText)}</span>` : "")}`;
+    const body = `<b>${esc(v.name || "(không tên)")}${v.flag ? '<span class="badge">TA/TS</span>' : ""}</b><span>${esc([v.ns, v.id].filter(Boolean).join(" · "))}</span><span>${esc(v.note)}</span><span class="note">${esc(v.noteAt || "")}</span>`;
     return i !== undefined ? `<button class="res" data-i="${i}">${body}</button>` : `<div class="res">${body}<span class="note">Không còn trong file hiện tại.</span><div class="btns"><button class="btn warn" data-ndel="${esc(k)}">Xoá mục này</button></div></div>`; };
-  $("view").innerHTML = `<div class="seg" style="grid-template-columns:1fr 1fr;margin-bottom:12px"><button data-nt="pend" class="${st.noteTab === "pend" ? "on" : ""}">Chưa xử lý (${pend.length})</button><button data-nt="flag" class="${st.noteTab === "flag" ? "on" : ""}">TA/TS · DQL (${flag.length})</button></div>
-    ${list.length ? `<div class="btns" style="margin:0 0 10px"><button class="btn ghost" id="cpl">Sao chép danh sách</button></div>` + list.sort((a, b) => String(b[1].noteAt || "").localeCompare(String(a[1].noteAt || ""))).map(item).join("") : `<div class="empty"><strong>Chưa có mục nào</strong>Mở một người trong Tra cứu để thêm ghi chú hoặc đánh dấu tiền án/tiền sự.</div>`}`;
-  const c = $("cpl"); if (c) c.onclick = async () => { try { await navigator.clipboard.writeText(list.map(([k, v]) => [v.name, v.ns, v.id, st.noteTab === "pend" ? v.note : v.flagText].filter(Boolean).join(" - ")).join("\n")); toast("Đã sao chép"); } catch(e) { toast("Không sao chép được"); } };
+  $("view").innerHTML = tabs + (pend.length ? `<div class="btns" style="margin:0 0 10px"><button class="btn ghost" id="cpl">Sao chép danh sách</button></div>` + pend.sort((a, b) => String(b[1].noteAt || "").localeCompare(String(a[1].noteAt || ""))).map(item).join("") : `<div class="empty"><strong>Chưa có ghi chú nào</strong>Mở một người trong Tra cứu để thêm ghi chú.</div>`);
+  const c = $("cpl"); if (c) c.onclick = async () => { try { await navigator.clipboard.writeText(pend.map(([k, v]) => [v.name, v.ns, v.id, v.note].filter(Boolean).join(" - ")).join("\n")); toast("Đã sao chép"); } catch(e) { toast("Không sao chép được"); } };
+}
+
+/* ---------- lọc TA/TS · DQL: theo phạm vi, loại, nơi ở hiện tại, trạng thái cư trú ---------- */
+const hasRecS = (sec, d, r) => recExcel(d, r) || !!(st.notes[sec + "|" + pkey(d, r)] || {}).flag;
+const noiO = (d, r) => d.headers.map((h, k) => norm(h).startsWith("noi o hien tai") ? r[k] : "").filter(Boolean).join(", ");
+function flagRows(){
+  const f = st.f, secs = f.scope === "all" ? SECS.filter(k => st.db[k]) : [st.sec], seen = new Map();
+  const place = norm(f.place || "");
+  for (const sec of secs) {
+    const d = st.db[sec];
+    d.rows.forEach((r, i) => {
+      const ta = hasRecS(sec, d, r), dq = dqlExcel(d, r);
+      if (f.kind === "ta" ? !ta : f.kind === "dql" ? !dq : !(ta || dq)) return;
+      if (place && !norm(noiO(d, r)).includes(place)) return;
+      if (f.tt && (d.c.tt > -1 ? r[d.c.tt] : "") !== f.tt) return;
+      const key = pkey(d, r);
+      if (seen.has(key)) { seen.get(key).secs.push(SECT[sec]); return; }
+      seen.set(key, {sec, i, d, r, ta, dq, secs: [SECT[sec]]});
+    });
+  }
+  return [...seen.values()];
+}
+function renderFlag(tabs){
+  st.f = st.f || {scope: "all", kind: "both", place: (() => { try { return localStorage.getItem("kd-place") ?? "Khánh Hội"; } catch(e) { return "Khánh Hội"; } })(), tt: ""};
+  const f = st.f, tts = new Set();
+  (f.scope === "all" ? SECS.filter(k => st.db[k]) : [st.sec]).forEach(k => { const d = st.db[k]; if (d.c.tt > -1) d.rows.forEach(r => tts.add(r[d.c.tt])); });
+  $("view").innerHTML = tabs + `<div class="card">
+    <label class="note">Phạm vi</label><select id="fs"><option value="all"${f.scope === "all" ? " selected" : ""}>Cả 3 phần (Thường trú, Tạm trú, Nơi ở HT) – bỏ trùng</option><option value="one"${f.scope === "one" ? " selected" : ""}>Chỉ phần đang chọn: ${esc(SECT[st.sec])}</option></select>
+    <label class="note" style="display:block;margin-top:10px">Loại</label><select id="fk"><option value="both"${f.kind === "both" ? " selected" : ""}>Tiền án/tiền sự và diện quản lý</option><option value="ta"${f.kind === "ta" ? " selected" : ""}>Chỉ có tiền án/tiền sự</option><option value="dql"${f.kind === "dql" ? " selected" : ""}>Chỉ diện quản lý</option></select>
+    <label class="note" style="display:block;margin-top:10px">Nơi ở hiện tại có chứa (để trống = tất cả)</label><input id="fp" type="search" value="${esc(f.place)}" placeholder="vd: Khánh Hội, Khu phố 9, Đường số 36…" style="width:100%;font-size:16px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)">
+    <label class="note" style="display:block;margin-top:10px">Trạng thái cư trú</label><select id="ft"><option value="">Tất cả</option>${[...tts].filter(Boolean).sort().map(v => `<option${v === f.tt ? " selected" : ""}>${esc(v)}</option>`).join("")}</select>
+  </div><div id="flist"></div>`;
+  $("fs").onchange = e => { f.scope = e.target.value; f.tt = ""; render(); };
+  $("fk").onchange = e => { f.kind = e.target.value; drawFlag(); };
+  $("ft").onchange = e => { f.tt = e.target.value; drawFlag(); };
+  let h; $("fp").oninput = e => { clearTimeout(h); h = setTimeout(() => { f.place = e.target.value; try { localStorage.setItem("kd-place", f.place); } catch(x) {} drawFlag(); }, 250); };
+  drawFlag();
+}
+function drawFlag(){
+  const rows = flagRows(), fl = $("flist");
+  const txt = x => { const {d, r} = x, g = k => d.c[k] > -1 && mean(r[d.c[k]]) ? r[d.c[k]] : ""; const nr = st.notes[x.sec + "|" + pkey(d, r)] || {};
+    return [g("nta") && "TA: " + g("nta"), g("nts") && "TS: " + g("nts"), x.dq && ("DQL" + (g("dql") ? ": " + g("dql") : "")), nr.flagText && "Bổ sung: " + nr.flagText].filter(Boolean).join(" · "); };
+  fl.innerHTML = `<p class="note"><strong>${rows.length.toLocaleString("vi-VN")}</strong> người phù hợp${st.f.place ? ` · nơi ở hiện tại có "${esc(st.f.place)}"` : ""}</p>` +
+    (rows.length ? `<div class="btns" style="margin:0 0 10px"><button class="btn ghost" id="cpl">Sao chép danh sách</button></div>` : "") +
+    rows.map(x => { const {d, r} = x, ph = photo(d, r); return `<button class="res${ph ? " ph" : ""}" data-i="${x.i}" data-sec="${x.sec}">${ph ? `<img src="${ph}" alt="">` : ""}<b>${esc(d.c.ten > -1 ? r[d.c.ten] : "")}${x.ta ? '<span class="badge">TA/TS</span>' : ""}${x.dq ? '<span class="badge">DQL</span>' : ""}</b><span>${esc([d.c.ns > -1 ? r[d.c.ns] : "", d.c.id > -1 ? r[d.c.id] : ""].filter(Boolean).join(" · "))}</span><span>Nơi ở: ${esc(noiO(d, r) || "(trống)")}</span><span class="note">${esc(x.secs.join(", "))}${d.c.tt > -1 && r[d.c.tt] ? " · " + esc(r[d.c.tt]) : ""}</span><span>${esc(txt(x))}</span></button>`; }).join("") +
+    (rows.length ? "" : `<div class="empty"><strong>Không có ai phù hợp</strong>Thử bỏ bớt điều kiện lọc.</div>`);
+  const c = $("cpl"); if (c) c.onclick = async () => { try { await navigator.clipboard.writeText(rows.map((x, k) => { const {d, r} = x; return [(k + 1) + ".", d.c.ten > -1 ? r[d.c.ten] : "", d.c.ns > -1 ? r[d.c.ns] : "", d.c.id > -1 ? r[d.c.id] : "", "Nơi ở: " + noiO(d, r), txt(x)].filter(Boolean).join(" - "); }).join("\n")); toast("Đã sao chép " + rows.length + " người"); } catch(e) { toast("Không sao chép được"); } };
 }
 function renderStats(d){
   const v = $("view"), n = d.rows.length;
@@ -555,7 +599,7 @@ function renderData(d){
     <p class="note">${x ? `${esc(x.fileName)} · ${x.rows.length.toLocaleString("vi-VN")} dòng · ${x.headers.length} cột · ${Object.keys(x.imgs || {}).length} ảnh · nạp lúc ${esc(x.at)}${x.info ? "<br>" + esc(x.info) : ""}` : "Chưa có dữ liệu."}</p>
     <div class="btns"><label class="btn">${x ? "Thay file mới" : "Chọn file Excel"}<input type="file" accept=".xlsx,.csv" data-f="${sec}" hidden></label>
     ${x ? `<button class="btn warn" data-del="${sec}">Xoá khỏi máy</button>` : `<button class="btn ghost" data-sample="${sec}">Dùng dữ liệu mẫu</button>`}</div></div>`; };
-  $("view").innerHTML = `<div class="card"><strong>Nạp cả file một lần</strong><p class="note">Chọn file Excel có nhiều sheet. App tự lấy sheet có tên chứa "Thường trú", "Tạm trú", "Nơi ở hiện tại" cho từng phần; các sheet khác (ví dụ "Tài khoản") bị bỏ qua.</p><div class="btns"><label class="btn">Chọn file Excel<input type="file" accept=".xlsx" data-f="all" hidden></label></div></div>` + SECS.map(box).join("") + `<div class="card"><strong>Lưu ý bảo mật</strong><p class="note">File được đọc ngay trên điện thoại và lưu trong bộ nhớ của trình duyệt trên máy này. Ứng dụng không gửi dữ liệu đi đâu. Nên đặt mã khoá cho iPhone và bấm "Xoá khỏi máy" khi không còn cần dùng. Thay file mới sẽ ghi đè dữ liệu cũ. Hỗ trợ .xlsx (đọc mọi sheet có cột "Họ Tên", tự gộp các sheet cùng tiêu đề) và .csv.</p><p class="note">Phiên bản 10</p><p class="note">Ghi chú và đánh dấu tiền án/tiền sự lưu riêng trên máy, giữ nguyên khi thay file Excel (khớp theo số định danh, nếu không có thì theo họ tên + ngày sinh).</p><div class="btns"><button class="btn warn" data-delnotes="1">Xoá toàn bộ ghi chú</button></div></div>`;
+  $("view").innerHTML = `<div class="card"><strong>Nạp cả file một lần</strong><p class="note">Chọn file Excel có nhiều sheet. App tự lấy sheet có tên chứa "Thường trú", "Tạm trú", "Nơi ở hiện tại" cho từng phần; các sheet khác (ví dụ "Tài khoản") bị bỏ qua.</p><div class="btns"><label class="btn">Chọn file Excel<input type="file" accept=".xlsx" data-f="all" hidden></label></div></div>` + SECS.map(box).join("") + `<div class="card"><strong>Lưu ý bảo mật</strong><p class="note">File được đọc ngay trên điện thoại và lưu trong bộ nhớ của trình duyệt trên máy này. Ứng dụng không gửi dữ liệu đi đâu. Nên đặt mã khoá cho iPhone và bấm "Xoá khỏi máy" khi không còn cần dùng. Thay file mới sẽ ghi đè dữ liệu cũ. Hỗ trợ .xlsx (đọc mọi sheet có cột "Họ Tên", tự gộp các sheet cùng tiêu đề) và .csv.</p><p class="note">Phiên bản 11</p><p class="note">Ghi chú và đánh dấu tiền án/tiền sự lưu riêng trên máy, giữ nguyên khi thay file Excel (khớp theo số định danh, nếu không có thì theo họ tên + ngày sinh).</p><div class="btns"><button class="btn warn" data-delnotes="1">Xoá toàn bộ ghi chú</button></div></div>`;
 }
 const sheetFor = (sec, sheets) => sheets.find(x => norm(x.name).includes(SHEETKEY[sec]));
 async function load(sec, file){
@@ -588,6 +632,7 @@ document.addEventListener("click", async e => {
   if (t.dataset.nt) { st.noteTab = t.dataset.nt; render(); return; }
   if (t.dataset.ndel) { delete st.notes[t.dataset.ndel]; dbPut("notes", st.notes); render(); toast("Đã xoá"); return; }
   if (t.dataset.delnotes) { if (t.dataset.delnotes === "1") { t.dataset.delnotes = "2"; t.textContent = "Bấm lần nữa để xoá hết"; return; } st.notes = {}; dbPut("notes", st.notes); render(); toast("Đã xoá toàn bộ ghi chú và đánh dấu"); return; }
+  if (t.dataset.sec) st.sec = t.dataset.sec;
   if (t.dataset.i !== undefined) openPerson(+t.dataset.i);
   else if (t.dataset.go) { st.view = t.dataset.go; $("view").innerHTML = ""; render(); }
   else if (t.dataset.sample) { const s = t.dataset.sample === "1" ? st.sec : t.dataset.sample; const d = sample(s); st.db[s] = prep(d); await dbPut(s, strip(d)); st.sec = s; st.view = "search"; $("view").innerHTML = ""; render(); }
