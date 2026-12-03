@@ -167,11 +167,11 @@ async function shrink(bytes, path){
   try {
     const url = URL.createObjectURL(blob), im = new Image();
     await new Promise((ok, no) => { im.onload = ok; im.onerror = no; im.src = url; });
-    const k = Math.min(1, 480 / Math.max(im.naturalWidth, im.naturalHeight)), cv = document.createElement("canvas");
+    const k = Math.min(1, 640 / Math.min(im.naturalWidth, im.naturalHeight), 1400 / Math.max(im.naturalWidth, im.naturalHeight)), cv = document.createElement("canvas");
     cv.width = Math.round(im.naturalWidth * k); cv.height = Math.round(im.naturalHeight * k);
-    const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(im, 0, 0, cv.width, cv.height);
+    const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high"; g.drawImage(im, 0, 0, cv.width, cv.height);
     URL.revokeObjectURL(url);
-    const out = await new Promise(ok => cv.toBlob(ok, "image/jpeg", 0.8));
+    const out = await new Promise(ok => cv.toBlob(ok, "image/jpeg", 0.9));
     cv.width = cv.height = 0;
     return out || blob;
   } catch (e) { return blob; }
@@ -635,7 +635,17 @@ function renderData(d){
     <p class="note">${x ? `${esc(x.fileName)} · ${x.rows.length.toLocaleString("vi-VN")} dòng · ${x.headers.length} cột · ${Object.keys(x.imgs || {}).length} ảnh · nạp lúc ${esc(x.at)}${x.info ? "<br>" + esc(x.info) : ""}` : "Chưa có dữ liệu."}</p>
     <div class="btns"><label class="btn">${x ? "Thay file mới" : "Chọn file Excel"}<input type="file" accept=".xlsx,.csv" data-f="${sec}" hidden></label>
     ${x ? `<button class="btn warn" data-del="${sec}">Xoá khỏi máy</button>` : `<button class="btn ghost" data-sample="${sec}">Dùng dữ liệu mẫu</button>`}</div></div>`; };
-  $("view").innerHTML = `<div class="card"><strong>Nạp cả file một lần</strong><p class="note">Chọn file Excel có nhiều sheet. App tự lấy sheet có tên chứa "Thường trú", "Tạm trú", "Nơi ở hiện tại" cho từng phần; các sheet khác (ví dụ "Tài khoản") bị bỏ qua.</p><div class="btns"><label class="btn">Chọn file Excel<input type="file" accept=".xlsx" data-f="all" hidden></label></div></div>` + SECS.map(box).join("") + `<div class="card"><strong>Lưu ý bảo mật</strong><p class="note">File được đọc ngay trên điện thoại và lưu trong bộ nhớ của trình duyệt trên máy này. Ứng dụng không gửi dữ liệu đi đâu. Nên đặt mã khoá cho iPhone và bấm "Xoá khỏi máy" khi không còn cần dùng. Thay file mới sẽ ghi đè dữ liệu cũ. Hỗ trợ .xlsx (đọc mọi sheet có cột "Họ Tên", tự gộp các sheet cùng tiêu đề) và .csv.</p><p class="note">Phiên bản 15</p><p class="note">Ghi chú và đánh dấu tiền án/tiền sự lưu riêng trên máy, giữ nguyên khi thay file Excel (khớp theo số định danh, nếu không có thì theo họ tên + ngày sinh).</p><div class="btns"><button class="btn warn" data-delnotes="1">Xoá toàn bộ ghi chú</button></div></div>`;
+  $("view").innerHTML = `<div class="card"><strong>Nạp cả file một lần</strong><p class="note">Chọn file Excel có nhiều sheet. App tự lấy sheet có tên chứa "Thường trú", "Tạm trú", "Nơi ở hiện tại" cho từng phần; các sheet khác (ví dụ "Tài khoản") bị bỏ qua.</p><div class="btns"><label class="btn">Chọn file Excel<input type="file" accept=".xlsx" data-f="all" hidden></label></div></div>` + SECS.map(box).join("") + `<div class="card"><strong>Lưu ý bảo mật</strong><p class="note">File được đọc ngay trên điện thoại và lưu trong bộ nhớ của trình duyệt trên máy này. Ứng dụng không gửi dữ liệu đi đâu. Nên đặt mã khoá cho iPhone và bấm "Xoá khỏi máy" khi không còn cần dùng. Thay file mới sẽ ghi đè dữ liệu cũ. Hỗ trợ .xlsx (đọc mọi sheet có cột "Họ Tên", tự gộp các sheet cùng tiêu đề) và .csv.</p><p class="note">Phiên bản 17</p><p class="note">Ghi chú và đánh dấu tiền án/tiền sự lưu riêng trên máy, giữ nguyên khi thay file Excel (khớp theo số định danh, nếu không có thì theo họ tên + ngày sinh).</p><div class="btns"><button class="btn warn" data-delnotes="1">Xoá toàn bộ ghi chú</button></div></div>`;
+}
+function pickSheet(cand, label){
+  return new Promise(res => {
+    const z = document.createElement("div"); z.className = "sheet on"; z.style.zIndex = 25;
+    z.innerHTML = `<div class="panel"><h3 style="font-size:22px">Chọn sheet cho phần ${esc(label)}</h3><p class="note">File này không có sheet nào tên "${esc(label)}". Chọn đúng sheet chứa dữ liệu ${esc(label.toLowerCase())}:</p>` +
+      cand.map((x, i) => `<button class="res" data-pk="${i}"><b>${esc(x.name)}</b><span>khoảng ${Math.max(0, x.rows.filter(r => r.some(c => String(c).trim() !== "")).length - 1).toLocaleString("vi-VN")} người</span></button>`).join("") +
+      `<div class="btns"><button class="btn ghost" data-pk="-1">Huỷ</button></div></div>`;
+    z.onclick = e => { const b = e.target.closest("[data-pk]"); if (!b) return; e.stopPropagation(); const i = +b.dataset.pk; z.remove(); res(i < 0 ? null : cand[i]); };
+    document.body.appendChild(z);
+  });
 }
 const sheetFor = (sec, sheets) => sheets.find(x => norm(x.name).includes(SHEETKEY[sec]));
 async function load(sec, file){
@@ -645,9 +655,15 @@ async function load(sec, file){
     if (!sheets.some(x => x.rows.length)) throw new Error("File trống");
     const done = [];
     for (const k of (sec === "all" ? SECS : [sec])) {
-      const m = sheetFor(k, sheets);
+      let m = sheetFor(k, sheets);
       if (sec === "all" && !m) continue;
-      const pick = m ? [m] : sheets.slice(); pick.imgs = sheets.imgs;
+      if (!m) {
+        // không có sheet mang tên phần này: hỏi người dùng chọn, không tự lấy nhầm sheet khác
+        const cand = sheets.filter(x => x.rows.filter(r => r.some(c => String(c).trim() !== "")).length > 1);
+        m = cand.length === 1 ? cand[0] : await pickSheet(cand, SECT[k]);
+        if (!m) { toast("Đã huỷ, chưa nạp " + SECT[k]); continue; }
+      }
+      const pick = [m]; pick.imgs = sheets.imgs;
       const d = build(pick, file.name);
       toast("Đang lưu " + SECT[k] + "…");
       await imgClear(k);
