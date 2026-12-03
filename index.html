@@ -279,11 +279,14 @@ function readCsv(text){
 
 /* ---------- chuẩn hoá dữ liệu ---------- */
 const serialToDate = n => {const d = new Date(Math.round((n - 25569) * 864e5)); return String(d.getUTCDate()).padStart(2,"0") + "/" + String(d.getUTCMonth()+1).padStart(2,"0") + "/" + d.getUTCFullYear();};
+// tên cột họ tên của chính người đó (không lấy cột của cha, mẹ, vợ/chồng, chủ hộ, người giám hộ)
+const OTHER = /\b(cha|me|bo|vo|chong|giam ho|chu ho)\b/;
+const isNameH = h => { const n = norm(h).replace(/[_\-]+/g, " ").replace(/0/g, "o").replace(/\s+/g, " ").trim(); return ["ho ten", "ho va ten", "hoten", "hovaten", "ten"].includes(n); };
 function build(sheets, fileName){
   const allImgs = sheets.imgs || {};
   // tìm các sheet có dòng tiêu đề "Họ Tên"; gộp các sheet cùng tiêu đề, nếu không thì lấy sheet nhiều dòng nhất
   const found = sheets.map(s => {
-    let h = s.rows.findIndex((r, i) => i < 15 && r.some(c => norm(c) === "ho ten"));
+    let h = s.rows.findIndex((r, i) => i < 15 && r.some(c => isNameH(c)));
     return {...s, h, key: h > -1 ? s.rows[h].map(norm).join("|") : ""};
   });
   const ok = found.filter(s => s.h > -1);
@@ -326,8 +329,9 @@ function prep(d, sec){
   d.sec = sec;
   const hn = d.headers.map(norm), find = (...ks) => { for (const k of ks) { const i = hn.indexOf(k); if (i > -1) return i; } for (const k of ks) { const i = hn.findIndex(x => x.includes(k)); if (i > -1) return i; } return -1; };
   d.c = {
-    ten: find("ho ten"), ns: find("ngay sinh"), gt: find("gioi tinh"),
-    id: find("so can cuoc/so ddcn", "so dinh danh", "so ddcn", "so cccd", "can cuoc"),
+    ten: (() => { const i = d.headers.findIndex(isNameH); return i > -1 ? i : hn.findIndex(x => (x.includes("ho ten") || x.includes("ho va ten")) && !OTHER.test(x)); })(),
+    ns: (() => { const i = hn.findIndex(x => (x === "ngay sinh" || x === "ngay thang nam sinh" || x.startsWith("ngay sinh")) && !OTHER.test(x)); return i; })(), gt: find("gioi tinh"),
+    id: (() => { for (const k of ["so can cuoc/so ddcn", "so dinh danh ca nhan", "so dinh danh", "so ddcn", "so cccd", "cccd", "so can cuoc"]) { const i = hn.indexOf(k); if (i > -1) return i; } return hn.findIndex(x => /can cuoc|cccd|dinh danh|ddcn/.test(x) && !OTHER.test(x)); })(),
     hs: find("so ho so cu tru"), dc: find("dia chi thuong tru", "noi o hien tai", "dia chi", "noi tam tru"),
     qh: find("moi quan he voi chu ho"), tt: find("trang thai cu tru")
   };
@@ -494,7 +498,7 @@ function drawList(){
 }
 function openPerson(i, keep){
   const d = cur(), r = d.rows[i], p = $("panel"), sc0 = p.scrollTop;
-  const fields = d.headers.map((h, k) => [h, r[k], k]).filter(([h, v, k]) => h && v !== "" && !d.recCols.includes(k) && !String(v).startsWith(IMG) && !["stt", "ho", "so nk trong ho"].includes(norm(h))).map(([h, v]) => [h, v]);
+  const fields = d.headers.map((h, k) => [h, r[k], k]).filter(([h, v, k]) => h && v !== "" && !d.recCols.includes(k) && !String(v).startsWith(IMG) && !["stt", "ho", "so nk trong ho", "so nhan khau trong ho", "so nhan khau", "so nk"].includes(norm(h))).map(([h, v]) => [h, v]);
   const ph = photo(d, r), g = k => d.c[k] > -1 ? r[d.c[k]] : "";
   let rb = "";
   if (recExcel(d, r) || dqlExcel(d, r)) {
@@ -515,7 +519,7 @@ function openPerson(i, keep){
   const fe = $("fam"); if (fe) fe.ontoggle = () => { st.famOpen = fe.open; };
   bindNote(d, r, i);
   // ảnh thẻ bị bóp hẹp (tỉ lệ < 0,65) thì trả về khổ 3x4
-  const fixR = im => { if (im.naturalWidth <= 1) return; const k = im.naturalWidth / im.naturalHeight; if (k > 0 && k < 0.65) im.classList.add("fix"); };
+  const fixR = im => { if (im.naturalWidth <= 1) return; const k = im.naturalWidth / im.naturalHeight; if (k > 0 && (k < 0.65 || k > 0.95)) im.classList.add("fix"); };
   const pho = $("pho"); if (pho) { pho.onload = () => fixR(pho); if (pho.complete) fixR(pho);
     pho.onclick = () => { if (pho.naturalWidth <= 1) return; const z = document.createElement("div"); z.className = "zoom"; const zi = document.createElement("img"); zi.src = pho.src; if (pho.classList.contains("fix")) zi.className = "fix"; z.appendChild(zi); z.onclick = () => z.remove(); document.body.appendChild(z); }; }
   $("sheet").classList.add("on"); p.scrollTop = keep ? sc0 : 0;
@@ -631,7 +635,7 @@ function renderData(d){
     <p class="note">${x ? `${esc(x.fileName)} · ${x.rows.length.toLocaleString("vi-VN")} dòng · ${x.headers.length} cột · ${Object.keys(x.imgs || {}).length} ảnh · nạp lúc ${esc(x.at)}${x.info ? "<br>" + esc(x.info) : ""}` : "Chưa có dữ liệu."}</p>
     <div class="btns"><label class="btn">${x ? "Thay file mới" : "Chọn file Excel"}<input type="file" accept=".xlsx,.csv" data-f="${sec}" hidden></label>
     ${x ? `<button class="btn warn" data-del="${sec}">Xoá khỏi máy</button>` : `<button class="btn ghost" data-sample="${sec}">Dùng dữ liệu mẫu</button>`}</div></div>`; };
-  $("view").innerHTML = `<div class="card"><strong>Nạp cả file một lần</strong><p class="note">Chọn file Excel có nhiều sheet. App tự lấy sheet có tên chứa "Thường trú", "Tạm trú", "Nơi ở hiện tại" cho từng phần; các sheet khác (ví dụ "Tài khoản") bị bỏ qua.</p><div class="btns"><label class="btn">Chọn file Excel<input type="file" accept=".xlsx" data-f="all" hidden></label></div></div>` + SECS.map(box).join("") + `<div class="card"><strong>Lưu ý bảo mật</strong><p class="note">File được đọc ngay trên điện thoại và lưu trong bộ nhớ của trình duyệt trên máy này. Ứng dụng không gửi dữ liệu đi đâu. Nên đặt mã khoá cho iPhone và bấm "Xoá khỏi máy" khi không còn cần dùng. Thay file mới sẽ ghi đè dữ liệu cũ. Hỗ trợ .xlsx (đọc mọi sheet có cột "Họ Tên", tự gộp các sheet cùng tiêu đề) và .csv.</p><p class="note">Phiên bản 14</p><p class="note">Ghi chú và đánh dấu tiền án/tiền sự lưu riêng trên máy, giữ nguyên khi thay file Excel (khớp theo số định danh, nếu không có thì theo họ tên + ngày sinh).</p><div class="btns"><button class="btn warn" data-delnotes="1">Xoá toàn bộ ghi chú</button></div></div>`;
+  $("view").innerHTML = `<div class="card"><strong>Nạp cả file một lần</strong><p class="note">Chọn file Excel có nhiều sheet. App tự lấy sheet có tên chứa "Thường trú", "Tạm trú", "Nơi ở hiện tại" cho từng phần; các sheet khác (ví dụ "Tài khoản") bị bỏ qua.</p><div class="btns"><label class="btn">Chọn file Excel<input type="file" accept=".xlsx" data-f="all" hidden></label></div></div>` + SECS.map(box).join("") + `<div class="card"><strong>Lưu ý bảo mật</strong><p class="note">File được đọc ngay trên điện thoại và lưu trong bộ nhớ của trình duyệt trên máy này. Ứng dụng không gửi dữ liệu đi đâu. Nên đặt mã khoá cho iPhone và bấm "Xoá khỏi máy" khi không còn cần dùng. Thay file mới sẽ ghi đè dữ liệu cũ. Hỗ trợ .xlsx (đọc mọi sheet có cột "Họ Tên", tự gộp các sheet cùng tiêu đề) và .csv.</p><p class="note">Phiên bản 15</p><p class="note">Ghi chú và đánh dấu tiền án/tiền sự lưu riêng trên máy, giữ nguyên khi thay file Excel (khớp theo số định danh, nếu không có thì theo họ tên + ngày sinh).</p><div class="btns"><button class="btn warn" data-delnotes="1">Xoá toàn bộ ghi chú</button></div></div>`;
 }
 const sheetFor = (sec, sheets) => sheets.find(x => norm(x.name).includes(SHEETKEY[sec]));
 async function load(sec, file){
