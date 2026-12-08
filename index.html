@@ -160,6 +160,7 @@ const colIdx = ref => {let n = 0; for (const ch of ref.replace(/\d+/g, "")) n = 
 const IMG = "\u0001IMG:";
 const resolvePath = (base, t) => { if (t.startsWith("/")) return t.slice(1); const p = base.split("/"); p.pop(); for (const x of t.split("/")) { if (x === "..") p.pop(); else if (x !== ".") p.push(x); } return p.join("/"); };
 const relsOf = async (z, path) => { const i = path.lastIndexOf("/"), x = await z.read(path.slice(0, i) + "/_rels/" + path.slice(i + 1) + ".rels"); const m = {}; if (x) for (const r of x.matchAll(/<(?:\w+:)?Relationship\b([^>]*)>/g)) { const id = (r[1].match(/\bId="([^"]+)"/) || [])[1], t = (r[1].match(/\bTarget="([^"]+)"/) || [])[1], ty = (r[1].match(/\bType="([^"]+)"/) || [])[1] || ""; if (id && t) m[id] = {t: resolvePath(path, t), ty}; } return m; };
+// giữ nguyên ảnh gốc; chỉ thu nhỏ ảnh quá lớn (cạnh dài > 1600 điểm ảnh)
 async function shrink(bytes, path){
   const ext = (path.split(".").pop() || "").toLowerCase(), mime = {png:"image/png", jpg:"image/jpeg", jpeg:"image/jpeg", gif:"image/gif", bmp:"image/bmp", webp:"image/webp"}[ext];
   if (!mime) return null;
@@ -167,11 +168,13 @@ async function shrink(bytes, path){
   try {
     const url = URL.createObjectURL(blob), im = new Image();
     await new Promise((ok, no) => { im.onload = ok; im.onerror = no; im.src = url; });
-    const k = Math.min(1, 640 / Math.min(im.naturalWidth, im.naturalHeight), 1400 / Math.max(im.naturalWidth, im.naturalHeight)), cv = document.createElement("canvas");
-    cv.width = Math.round(im.naturalWidth * k); cv.height = Math.round(im.naturalHeight * k);
+    const W = im.naturalWidth, H = im.naturalHeight;
+    if (Math.max(W, H) <= 1600 && (mime === "image/jpeg" || mime === "image/png" || mime === "image/webp")) { URL.revokeObjectURL(url); return blob; }
+    const k = Math.min(1, 1600 / Math.max(W, H)), cv = document.createElement("canvas");
+    cv.width = Math.round(W * k); cv.height = Math.round(H * k);
     const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high"; g.drawImage(im, 0, 0, cv.width, cv.height);
     URL.revokeObjectURL(url);
-    const out = await new Promise(ok => cv.toBlob(ok, "image/jpeg", 0.9));
+    const out = await new Promise(ok => cv.toBlob(ok, "image/jpeg", 0.92));
     cv.width = cv.height = 0;
     return out || blob;
   } catch (e) { return blob; }
@@ -521,7 +524,7 @@ function openPerson(i, keep){
   // ảnh thẻ bị bóp hẹp (tỉ lệ < 0,65) thì trả về khổ 3x4
   const fixR = im => { if (im.naturalWidth <= 1) return; const k = im.naturalWidth / im.naturalHeight; if (k > 0 && (k < 0.65 || k > 0.95)) im.classList.add("fix"); };
   const pho = $("pho"); if (pho) { pho.onload = () => fixR(pho); if (pho.complete) fixR(pho);
-    pho.onclick = () => { if (pho.naturalWidth <= 1) return; const z = document.createElement("div"); z.className = "zoom"; const zi = document.createElement("img"); zi.src = pho.src; if (pho.classList.contains("fix")) zi.className = "fix"; z.appendChild(zi); z.onclick = () => z.remove(); document.body.appendChild(z); }; }
+    pho.onclick = () => { if (pho.naturalWidth <= 1) return; const z = document.createElement("div"); z.className = "zoom"; const zi = document.createElement("img"); zi.src = pho.src; if (pho.classList.contains("fix")) zi.className = "fix"; z.appendChild(zi); const cap = document.createElement("div"); cap.textContent = "Ảnh lưu trong máy: " + pho.naturalWidth + " × " + pho.naturalHeight + " điểm ảnh · chạm để đóng"; cap.style.cssText = "position:absolute;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));text-align:center;color:#ccc;font-size:13px"; z.appendChild(cap); z.onclick = () => z.remove(); document.body.appendChild(z); }; }
   $("sheet").classList.add("on"); p.scrollTop = keep ? sc0 : 0;
   $("cls").onclick = () => { $("sheet").classList.remove("on"); if (st.view === "notes") render(); };
   $("cpy").onclick = async () => { try { await navigator.clipboard.writeText(fields.map(([h, v]) => h + ": " + v).join("\n")); toast("Đã sao chép"); } catch(e) { toast("Không sao chép được trên trình duyệt này"); } };
@@ -635,7 +638,7 @@ function renderData(d){
     <p class="note">${x ? `${esc(x.fileName)} · ${x.rows.length.toLocaleString("vi-VN")} dòng · ${x.headers.length} cột · ${Object.keys(x.imgs || {}).length} ảnh · nạp lúc ${esc(x.at)}${x.info ? "<br>" + esc(x.info) : ""}` : "Chưa có dữ liệu."}</p>
     <div class="btns"><label class="btn">${x ? "Thay file mới" : "Chọn file Excel"}<input type="file" accept=".xlsx,.csv" data-f="${sec}" hidden></label>
     ${x ? `<button class="btn warn" data-del="${sec}">Xoá khỏi máy</button>` : `<button class="btn ghost" data-sample="${sec}">Dùng dữ liệu mẫu</button>`}</div></div>`; };
-  $("view").innerHTML = `<div class="card"><strong>Nạp cả file một lần</strong><p class="note">Chọn file Excel có nhiều sheet. App tự lấy sheet có tên chứa "Thường trú", "Tạm trú", "Nơi ở hiện tại" cho từng phần; các sheet khác (ví dụ "Tài khoản") bị bỏ qua.</p><div class="btns"><label class="btn">Chọn file Excel<input type="file" accept=".xlsx" data-f="all" hidden></label></div></div>` + SECS.map(box).join("") + `<div class="card"><strong>Lưu ý bảo mật</strong><p class="note">File được đọc ngay trên điện thoại và lưu trong bộ nhớ của trình duyệt trên máy này. Ứng dụng không gửi dữ liệu đi đâu. Nên đặt mã khoá cho iPhone và bấm "Xoá khỏi máy" khi không còn cần dùng. Thay file mới sẽ ghi đè dữ liệu cũ. Hỗ trợ .xlsx (đọc mọi sheet có cột "Họ Tên", tự gộp các sheet cùng tiêu đề) và .csv.</p><p class="note">Phiên bản 17</p><p class="note">Ghi chú và đánh dấu tiền án/tiền sự lưu riêng trên máy, giữ nguyên khi thay file Excel (khớp theo số định danh, nếu không có thì theo họ tên + ngày sinh).</p><div class="btns"><button class="btn warn" data-delnotes="1">Xoá toàn bộ ghi chú</button></div></div>`;
+  $("view").innerHTML = `<div class="card"><strong>Nạp cả file một lần</strong><p class="note">Chọn file Excel có nhiều sheet. App tự lấy sheet có tên chứa "Thường trú", "Tạm trú", "Nơi ở hiện tại" cho từng phần; các sheet khác (ví dụ "Tài khoản") bị bỏ qua.</p><div class="btns"><label class="btn">Chọn file Excel<input type="file" accept=".xlsx" data-f="all" hidden></label></div></div>` + SECS.map(box).join("") + `<div class="card"><strong>Lưu ý bảo mật</strong><p class="note">File được đọc ngay trên điện thoại và lưu trong bộ nhớ của trình duyệt trên máy này. Ứng dụng không gửi dữ liệu đi đâu. Nên đặt mã khoá cho iPhone và bấm "Xoá khỏi máy" khi không còn cần dùng. Thay file mới sẽ ghi đè dữ liệu cũ. Hỗ trợ .xlsx (đọc mọi sheet có cột "Họ Tên", tự gộp các sheet cùng tiêu đề) và .csv.</p><p class="note">Phiên bản 18</p><p class="note">Ghi chú và đánh dấu tiền án/tiền sự lưu riêng trên máy, giữ nguyên khi thay file Excel (khớp theo số định danh, nếu không có thì theo họ tên + ngày sinh).</p><div class="btns"><button class="btn warn" data-delnotes="1">Xoá toàn bộ ghi chú</button></div></div>`;
 }
 function pickSheet(cand, label){
   return new Promise(res => {
