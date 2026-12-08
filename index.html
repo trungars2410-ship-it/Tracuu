@@ -358,7 +358,7 @@ const mean = v => { const n = norm(v); return n !== "" && !["0","khong","khong c
 const recExcel = (d, r) => ["sta","nta","sts","nts"].some(k => d.c[k] > -1 && mean(r[d.c[k]]));
 const dqlExcel = (d, r) => ["dql","ndql","nddql"].some(k => d.c[k] > -1 && mean(r[d.c[k]]));
 const hasRec = (d, r) => recExcel(d, r) || !!(st.notes[nkey(d, r)] || {}).flag;
-const photo = (d, r) => { const p = r.find(x => String(x).startsWith(IMG)); return p && d.imgs[p.slice(IMG.length)] ? d.sec + "|" + p.slice(IMG.length) : null; };
+const photo = (d, r) => { const pk = "p|" + pkey(d, r); if (st.photoMap && st.photoMap[pk]) return pk; const p = r.find(x => String(x).startsWith(IMG)); return p && d.imgs[p.slice(IMG.length)] ? d.sec + "|" + p.slice(IMG.length) : null; };
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
 const imgTag = (k, extra) => `<img data-k="${esc(k)}" src="${BLANK}" alt="" ${extra || ""}>`;
 function age(s){
@@ -638,7 +638,29 @@ function renderData(d){
     <p class="note">${x ? `${esc(x.fileName)} · ${x.rows.length.toLocaleString("vi-VN")} dòng · ${x.headers.length} cột · ${Object.keys(x.imgs || {}).length} ảnh · nạp lúc ${esc(x.at)}${x.info ? "<br>" + esc(x.info) : ""}` : "Chưa có dữ liệu."}</p>
     <div class="btns"><label class="btn">${x ? "Thay file mới" : "Chọn file Excel"}<input type="file" accept=".xlsx,.csv" data-f="${sec}" hidden></label>
     ${x ? `<button class="btn warn" data-del="${sec}">Xoá khỏi máy</button>` : `<button class="btn ghost" data-sample="${sec}">Dùng dữ liệu mẫu</button>`}</div></div>`; };
-  $("view").innerHTML = `<div class="card"><strong>Nạp cả file một lần</strong><p class="note">Chọn file Excel có nhiều sheet. App tự lấy sheet có tên chứa "Thường trú", "Tạm trú", "Nơi ở hiện tại" cho từng phần; các sheet khác (ví dụ "Tài khoản") bị bỏ qua.</p><div class="btns"><label class="btn">Chọn file Excel<input type="file" accept=".xlsx" data-f="all" hidden></label></div></div>` + SECS.map(box).join("") + `<div class="card"><strong>Lưu ý bảo mật</strong><p class="note">File được đọc ngay trên điện thoại và lưu trong bộ nhớ của trình duyệt trên máy này. Ứng dụng không gửi dữ liệu đi đâu. Nên đặt mã khoá cho iPhone và bấm "Xoá khỏi máy" khi không còn cần dùng. Thay file mới sẽ ghi đè dữ liệu cũ. Hỗ trợ .xlsx (đọc mọi sheet có cột "Họ Tên", tự gộp các sheet cùng tiêu đề) và .csv.</p><p class="note">Phiên bản 18</p><p class="note">Ghi chú và đánh dấu tiền án/tiền sự lưu riêng trên máy, giữ nguyên khi thay file Excel (khớp theo số định danh, nếu không có thì theo họ tên + ngày sinh).</p><div class="btns"><button class="btn warn" data-delnotes="1">Xoá toàn bộ ghi chú</button></div></div>`;
+  const np = Object.keys(st.photoMap || {}).length;
+  const photoCard = `<div class="card"><strong>Ảnh từ file khác</strong><p class="note">Dùng khi file dữ liệu có ảnh mờ/nhỏ (ví dụ file đã qua macro gộp). Chọn file Excel còn giữ ảnh gốc rõ nét: app ghép ảnh vào đúng người theo số định danh (hoặc họ tên + ngày sinh), cho cả 3 phần. Ảnh ở đây được ưu tiên hơn ảnh trong file dữ liệu.${np ? `<br><strong>Đang có ${np.toLocaleString("vi-VN")} ảnh bổ sung.</strong>` : ""}</p><div class="btns"><label class="btn">Chọn file ảnh<input type="file" accept=".xlsx" data-f="photos" hidden></label>${np ? '<button class="btn warn" data-delph="1">Xoá ảnh bổ sung</button>' : ""}</div></div>`;
+  $("view").innerHTML = `<div class="card"><strong>Nạp cả file một lần</strong><p class="note">Chọn file Excel có nhiều sheet. App tự lấy sheet có tên chứa "Thường trú", "Tạm trú", "Nơi ở hiện tại" cho từng phần; các sheet khác (ví dụ "Tài khoản") bị bỏ qua.</p><div class="btns"><label class="btn">Chọn file Excel<input type="file" accept=".xlsx" data-f="all" hidden></label></div></div>` + SECS.map(box).join("") + photoCard + `<div class="card"><strong>Lưu ý bảo mật</strong><p class="note">File được đọc ngay trên điện thoại và lưu trong bộ nhớ của trình duyệt trên máy này. Ứng dụng không gửi dữ liệu đi đâu. Nên đặt mã khoá cho iPhone và bấm "Xoá khỏi máy" khi không còn cần dùng. Thay file mới sẽ ghi đè dữ liệu cũ. Hỗ trợ .xlsx (đọc mọi sheet có cột "Họ Tên", tự gộp các sheet cùng tiêu đề) và .csv.</p><p class="note">Phiên bản 19</p><p class="note">Ghi chú và đánh dấu tiền án/tiền sự lưu riêng trên máy, giữ nguyên khi thay file Excel (khớp theo số định danh, nếu không có thì theo họ tên + ngày sinh).</p><div class="btns"><button class="btn warn" data-delnotes="1">Xoá toàn bộ ghi chú</button></div></div>`;
+}
+async function loadPhotos(file){
+  toast("Đang đọc ảnh từ " + file.name + "…");
+  try {
+    const sheets = await readXlsx(await file.arrayBuffer(), (n, t) => toast(`Đang xử lý ảnh ${n}/${t}…`));
+    st.photoMap = st.photoMap || {}; let n = 0, miss = 0;
+    for (const sh of sheets) {
+      const pick = [sh]; pick.imgs = sheets.imgs;
+      let d; try { d = prep(build(pick, file.name), "x"); } catch (e) { continue; }
+      for (const r of d.rows) {
+        const p = r.find(x => String(x).startsWith(IMG)); if (!p) continue;
+        const b = d.imgs[p.slice(IMG.length)]; if (!b) { miss++; continue; }
+        const k = "p|" + pkey(d, r);
+        await dbPut(k, b, "img"); st.photoMap[k] = 1; n++;
+      }
+    }
+    await dbPut("photomap", st.photoMap);
+    for (const u of urlCache.values()) URL.revokeObjectURL(u); urlCache.clear();
+    render(); toast(n ? `Đã ghép ${n.toLocaleString("vi-VN")} ảnh` : "Không tìm thấy ảnh nào gắn với người trong file này");
+  } catch (e) { toast("Lỗi: " + e.message); }
 }
 function pickSheet(cand, label){
   return new Promise(res => {
@@ -686,9 +708,10 @@ async function load(sec, file){
 $("seg").onclick = e => { const b = e.target.closest("button"); if (!b) return; st.sec = b.dataset.s; st.filter = null; st.statCol = null; $("view").innerHTML = ""; render(); };
 $("nav").onclick = e => { const b = e.target.closest("button"); if (!b) return; st.view = b.dataset.v; $("view").innerHTML = ""; render(); };
 document.addEventListener("click", async e => {
-  const t = e.target.closest("[data-i],[data-go],[data-sample],[data-del],[data-fc],[data-nt],[data-ndel],[data-delnotes]");
+  const t = e.target.closest("[data-i],[data-go],[data-sample],[data-del],[data-fc],[data-nt],[data-ndel],[data-delnotes],[data-delph]");
   if (!t) { if (e.target.id === "sheet") $("sheet").classList.remove("on"); return; }
   if (t.dataset.nt) { st.noteTab = t.dataset.nt; render(); return; }
+  if (t.dataset.delph) { for (const k in st.photoMap) await dbPut(k, null, "img"); st.photoMap = {}; await dbPut("photomap", {}); for (const u of urlCache.values()) URL.revokeObjectURL(u); urlCache.clear(); render(); toast("Đã xoá ảnh bổ sung"); return; }
   if (t.dataset.ndel) { delete st.notes[t.dataset.ndel]; dbPut("notes", st.notes); render(); toast("Đã xoá"); return; }
   if (t.dataset.delnotes) { if (t.dataset.delnotes === "1") { t.dataset.delnotes = "2"; t.textContent = "Bấm lần nữa để xoá hết"; return; } st.notes = {}; dbPut("notes", st.notes); render(); toast("Đã xoá toàn bộ ghi chú và đánh dấu"); return; }
   if (t.dataset.sec) st.sec = t.dataset.sec;
@@ -698,7 +721,7 @@ document.addEventListener("click", async e => {
   else if (t.dataset.del) { st.db[t.dataset.del] = null; await dbPut(t.dataset.del, null); await imgClear(t.dataset.del); render(); toast("Đã xoá dữ liệu " + SECT[t.dataset.del].toLowerCase()); }
   else if (t.dataset.fc !== undefined) { const d = cur(); st.filter = {col:+t.dataset.fc, val:t.dataset.fv, label:d.headers[+t.dataset.fc]}; st.q = ""; st.view = "search"; $("view").innerHTML = ""; render(); }
 });
-document.addEventListener("change", e => { if (e.target.dataset && e.target.dataset.f && e.target.files[0]) load(e.target.dataset.f, e.target.files[0]); });
+document.addEventListener("change", e => { if (e.target.dataset && e.target.dataset.f === "photos" && e.target.files[0]) { loadPhotos(e.target.files[0]); return; } if (e.target.dataset && e.target.dataset.f && e.target.files[0]) load(e.target.dataset.f, e.target.files[0]); });
 document.addEventListener("keydown", e => { if (e.key === "Escape") $("sheet").classList.remove("on"); });
 
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
@@ -708,6 +731,7 @@ try { if (navigator.storage && navigator.storage.persist) navigator.storage.pers
   idb = await openDb();
   if (idb) {
     st.notes = (await dbGet("notes")) || {};
+    st.photoMap = (await dbGet("photomap")) || {};
     const old = await migrateOld();
     if (old && old.notes && !Object.keys(st.notes).length) { st.notes = old.notes; await dbPut("notes", st.notes); }
     if (old) setTimeout(() => toast("Đã nâng cấp cách lưu dữ liệu. Vui lòng nạp lại file Excel một lần."), 600);
