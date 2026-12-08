@@ -157,6 +157,176 @@ const ent = s => s.replace(/&(#x[0-9a-f]+|#\d+|lt|gt|amp|quot|apos);/gi, (m, g) 
   return {lt:"<", gt:">", amp:"&", quot:'"', apos:"'"}[g.toLowerCase()];
 });
 const colIdx = ref => {let n = 0; for (const ch of ref.replace(/\d+/g, "")) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1;};
+/* ---------- mở file Excel có mật khẩu (giải mã ngay trên máy, không gửi đi đâu) ---------- */
+const OC = (() => {
+  const cat = (...a) => { const n = a.reduce((s, x) => s + x.length, 0), o = new Uint8Array(n); let p = 0; for (const x of a) { o.set(x, p); p += x.length; } return o; };
+  const u32 = n => new Uint8Array([n & 255, n >>> 8 & 255, n >>> 16 & 255, n >>> 24 & 255]);
+  const utf16 = s => { const o = new Uint8Array(s.length * 2); for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); o[2 * i] = c & 255; o[2 * i + 1] = c >> 8; } return o; };
+  const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const eq = (a, b, n) => { for (let i = 0; i < n; i++) if (a[i] !== b[i]) return false; return true; };
+  // SHA-1 (đồng bộ, dùng cho vòng lặp băm nhiều lần)
+  function sha1(m) {
+    const l = m.length, nb = ((l + 8) >> 6) + 1, w = new Int32Array(nb * 16);
+    for (let i = 0; i < l; i++) w[i >> 2] |= m[i] << (24 - (i & 3) * 8);
+    w[l >> 2] |= 0x80 << (24 - (l & 3) * 8); w[nb * 16 - 1] = l * 8;
+    let a = 0x67452301, b = 0xefcdab89 | 0, c = 0x98badcfe | 0, d = 0x10325476, e = 0xc3d2e1f0 | 0; const x = new Int32Array(80);
+    for (let j = 0; j < w.length; j += 16) {
+      let A = a, B = b, C = c, D = d, E = e;
+      for (let i = 0; i < 80; i++) {
+        x[i] = i < 16 ? w[j + i] : ((t => t << 1 | t >>> 31)(x[i - 3] ^ x[i - 8] ^ x[i - 14] ^ x[i - 16]));
+        const f = i < 20 ? (B & C | ~B & D) + 0x5a827999 : i < 40 ? (B ^ C ^ D) + 0x6ed9eba1 : i < 60 ? (B & C | B & D | C & D) - 0x70e44324 : (B ^ C ^ D) - 0x359d3e2a;
+        const t = ((A << 5 | A >>> 27) + f + E + x[i]) | 0; E = D; D = C; C = B << 30 | B >>> 2; B = A; A = t;
+      }
+      a = a + A | 0; b = b + B | 0; c = c + C | 0; d = d + D | 0; e = e + E | 0;
+    }
+    const o = new Uint8Array(20); [a, b, c, d, e].forEach((v, i) => { o[4 * i] = v >>> 24; o[4 * i + 1] = v >>> 16 & 255; o[4 * i + 2] = v >>> 8 & 255; o[4 * i + 3] = v & 255; }); return o;
+  }
+  // SHA-512 (đồng bộ)
+  const K512 = [0x428a2f98,0xd728ae22,0x71374491,0x23ef65cd,0xb5c0fbcf,0xec4d3b2f,0xe9b5dba5,0x8189dbbc,0x3956c25b,0xf348b538,0x59f111f1,0xb605d019,0x923f82a4,0xaf194f9b,0xab1c5ed5,0xda6d8118,0xd807aa98,0xa3030242,0x12835b01,0x45706fbe,0x243185be,0x4ee4b28c,0x550c7dc3,0xd5ffb4e2,0x72be5d74,0xf27b896f,0x80deb1fe,0x3b1696b1,0x9bdc06a7,0x25c71235,0xc19bf174,0xcf692694,0xe49b69c1,0x9ef14ad2,0xefbe4786,0x384f25e3,0x0fc19dc6,0x8b8cd5b5,0x240ca1cc,0x77ac9c65,0x2de92c6f,0x592b0275,0x4a7484aa,0x6ea6e483,0x5cb0a9dc,0xbd41fbd4,0x76f988da,0x831153b5,0x983e5152,0xee66dfab,0xa831c66d,0x2db43210,0xb00327c8,0x98fb213f,0xbf597fc7,0xbeef0ee4,0xc6e00bf3,0x3da88fc2,0xd5a79147,0x930aa725,0x06ca6351,0xe003826f,0x14292967,0x0a0e6e70,0x27b70a85,0x46d22ffc,0x2e1b2138,0x5c26c926,0x4d2c6dfc,0x5ac42aed,0x53380d13,0x9d95b3df,0x650a7354,0x8baf63de,0x766a0abb,0x3c77b2a8,0x81c2c92e,0x47edaee6,0x92722c85,0x1482353b,0xa2bfe8a1,0x4cf10364,0xa81a664b,0xbc423001,0xc24b8b70,0xd0f89791,0xc76c51a3,0x0654be30,0xd192e819,0xd6ef5218,0xd6990624,0x5565a910,0xf40e3585,0x5771202a,0x106aa070,0x32bbd1b8,0x19a4c116,0xb8d2d0c8,0x1e376c08,0x5141ab53,0x2748774c,0xdf8eeb99,0x34b0bcb5,0xe19b48a8,0x391c0cb3,0xc5c95a63,0x4ed8aa4a,0xe3418acb,0x5b9cca4f,0x7763e373,0x682e6ff3,0xd6b2b8a3,0x748f82ee,0x5defb2fc,0x78a5636f,0x43172f60,0x84c87814,0xa1f0ab72,0x8cc70208,0x1a6439ec,0x90befffa,0x23631e28,0xa4506ceb,0xde82bde9,0xbef9a3f7,0xb2c67915,0xc67178f2,0xe372532b,0xca273ece,0xea26619c,0xd186b8c7,0x21c0c207,0xeada7dd6,0xcde0eb1e,0xf57d4f7f,0xee6ed178,0x06f067aa,0x72176fba,0x0a637dc5,0xa2c898a6,0x113f9804,0xbef90dae,0x1b710b35,0x131c471b,0x28db77f5,0x23047d84,0x32caab7b,0x40c72493,0x3c9ebe0a,0x15c9bebc,0x431d67c4,0x9c100d4c,0x4cc5d4be,0xcb3e42b6,0x597f299c,0xfc657e2a,0x5fcb6fab,0x3ad6faec,0x6c44198c,0x4a475817];
+  function sha512(m) {
+    const l = m.length, nb = ((l + 16) >> 7) + 1, w = new Int32Array(nb * 32);
+    for (let i = 0; i < l; i++) w[i >> 2] |= m[i] << (24 - (i & 3) * 8);
+    w[l >> 2] |= 0x80 << (24 - (l & 3) * 8); w[nb * 32 - 1] = l * 8; w[nb * 32 - 2] = Math.floor(l / 0x20000000);
+    const H = [0x6a09e667,0xf3bcc908,0xbb67ae85,0x84caa73b,0x3c6ef372,0xfe94f82b,0xa54ff53a,0x5f1d36f1,0x510e527f,0xade682d1,0x9b05688c,0x2b3e6c1f,0x1f83d9ab,0xfb41bd6b,0x5be0cd19,0x137e2179].map(v => v | 0);
+    const W = new Int32Array(160);
+    for (let j = 0; j < w.length; j += 32) {
+      for (let i = 0; i < 32; i++) W[i] = w[j + i];
+      for (let i = 16; i < 80; i++) {
+        let xh = W[2 * (i - 15)], xl = W[2 * (i - 15) + 1];
+        const s0h = (xh >>> 1 | xl << 31) ^ (xh >>> 8 | xl << 24) ^ (xh >>> 7), s0l = (xl >>> 1 | xh << 31) ^ (xl >>> 8 | xh << 24) ^ (xl >>> 7 | xh << 25);
+        xh = W[2 * (i - 2)]; xl = W[2 * (i - 2) + 1];
+        const s1h = (xh >>> 19 | xl << 13) ^ (xl >>> 29 | xh << 3) ^ (xh >>> 6), s1l = (xl >>> 19 | xh << 13) ^ (xh >>> 29 | xl << 3) ^ (xl >>> 6 | xh << 26);
+        let lo = (s0l >>> 0) + (s1l >>> 0) + (W[2 * (i - 7) + 1] >>> 0) + (W[2 * (i - 16) + 1] >>> 0);
+        let hi = s0h + s1h + W[2 * (i - 7)] + W[2 * (i - 16)] + Math.floor(lo / 0x100000000);
+        W[2 * i] = hi | 0; W[2 * i + 1] = lo | 0;
+      }
+      let [ah, al, bh, bl, ch, cl, dh, dl, eh, el, fh, fl, gh, gl, hh, hl] = H;
+      for (let i = 0; i < 80; i++) {
+        const S1h = (eh >>> 14 | el << 18) ^ (eh >>> 18 | el << 14) ^ (el >>> 9 | eh << 23), S1l = (el >>> 14 | eh << 18) ^ (el >>> 18 | eh << 14) ^ (eh >>> 9 | el << 23);
+        const chh = eh & fh ^ ~eh & gh, chl = el & fl ^ ~el & gl;
+        let lo = (hl >>> 0) + (S1l >>> 0) + (chl >>> 0) + (K512[2 * i + 1] >>> 0) + (W[2 * i + 1] >>> 0);
+        let hi = hh + S1h + chh + K512[2 * i] + W[2 * i] + Math.floor(lo / 0x100000000);
+        const t1h = hi | 0, t1l = lo | 0;
+        const S0h = (ah >>> 28 | al << 4) ^ (al >>> 2 | ah << 30) ^ (al >>> 7 | ah << 25), S0l = (al >>> 28 | ah << 4) ^ (ah >>> 2 | al << 30) ^ (ah >>> 7 | al << 25);
+        const mjh = ah & bh ^ ah & ch ^ bh & ch, mjl = al & bl ^ al & cl ^ bl & cl;
+        lo = (S0l >>> 0) + (mjl >>> 0); hi = S0h + mjh + Math.floor(lo / 0x100000000); const t2h = hi | 0, t2l = lo | 0;
+        hh = gh; hl = gl; gh = fh; gl = fl; fh = eh; fl = el;
+        lo = (dl >>> 0) + (t1l >>> 0); eh = (dh + t1h + Math.floor(lo / 0x100000000)) | 0; el = lo | 0;
+        dh = ch; dl = cl; ch = bh; cl = bl; bh = ah; bl = al;
+        lo = (t1l >>> 0) + (t2l >>> 0); ah = (t1h + t2h + Math.floor(lo / 0x100000000)) | 0; al = lo | 0;
+      }
+      const v = [ah, al, bh, bl, ch, cl, dh, dl, eh, el, fh, fl, gh, gl, hh, hl];
+      for (let i = 0; i < 16; i += 2) { const lo = (H[i + 1] >>> 0) + (v[i + 1] >>> 0); H[i] = (H[i] + v[i] + Math.floor(lo / 0x100000000)) | 0; H[i + 1] = lo | 0; }
+    }
+    const o = new Uint8Array(64); H.forEach((v, i) => { o[4 * i] = v >>> 24; o[4 * i + 1] = v >>> 16 & 255; o[4 * i + 2] = v >>> 8 & 255; o[4 * i + 3] = v & 255; }); return o;
+  }
+  const HN = {SHA1: "SHA-1", "SHA-1": "SHA-1", SHA256: "SHA-256", "SHA-256": "SHA-256", SHA384: "SHA-384", "SHA-384": "SHA-384", SHA512: "SHA-512", "SHA-512": "SHA-512"};
+  const hashOf = alg => { const a = HN[String(alg).toUpperCase()] || "SHA-1"; return a === "SHA-1" ? async d => sha1(d) : a === "SHA-512" ? async d => sha512(d) : async d => new Uint8Array(await crypto.subtle.digest(a, d)); };
+  const syncHash = alg => { const a = HN[String(alg).toUpperCase()] || "SHA-1"; return a === "SHA-1" ? sha1 : a === "SHA-512" ? sha512 : null; };
+  // AES-CBC không đệm (dùng WebCrypto)
+  async function aesRaw(keyBytes, iv, data, key) {
+    key = key || await crypto.subtle.importKey("raw", keyBytes, "AES-CBC", false, ["encrypt", "decrypt"]);
+    const last = data.slice(data.length - 16);
+    const pad = new Uint8Array(await crypto.subtle.encrypt({name: "AES-CBC", iv: last}, key, new Uint8Array(16).fill(16))).slice(0, 16);
+    return new Uint8Array(await crypto.subtle.decrypt({name: "AES-CBC", iv}, key, cat(data, pad)));
+  }
+  async function aesEcb(keyBytes, data) {
+    const out = await aesRaw(keyBytes, new Uint8Array(16), data);
+    for (let i = 16; i < out.length; i++) out[i] ^= data[i - 16];
+    return out;
+  }
+  const fit = (b, n, f) => { if (b.length >= n) return b.slice(0, n); const o = new Uint8Array(n).fill(f); o.set(b); return o; };
+  // đọc file Compound (OLE) để lấy EncryptionInfo, EncryptedPackage
+  function cfb(u) {
+    const v = new DataView(u.buffer, u.byteOffset, u.byteLength), ss = 1 << v.getUint16(30, true), mss = 1 << v.getUint16(32, true);
+    const sec = s => (s + 1) * ss, fat = [], difat = [];
+    for (let i = 0; i < 109; i++) difat.push(v.getInt32(76 + 4 * i, true));
+    let ds = v.getInt32(68, true), nd = v.getUint32(72, true);
+    while (ds >= 0 && nd-- > 0) { for (let i = 0; i < ss / 4 - 1; i++) difat.push(v.getInt32(sec(ds) + 4 * i, true)); ds = v.getInt32(sec(ds) + ss - 4, true); }
+    for (const s of difat) if (s >= 0) for (let i = 0; i < ss / 4; i++) fat.push(v.getInt32(sec(s) + 4 * i, true));
+    const chain = (s, tbl) => { const o = []; let g = 0; while (s >= 0 && s < tbl.length && g++ < 1e7) { o.push(s); s = tbl[s]; } return o; };
+    const readBig = (s, size) => { const o = new Uint8Array(chain(s, fat).length * ss); let p = 0; for (const x of chain(s, fat)) { o.set(u.subarray(sec(x), sec(x) + ss), p); p += ss; } return size !== undefined ? o.slice(0, size) : o; };
+    const dir = readBig(v.getInt32(48, true)), dv = new DataView(dir.buffer), ents = [];
+    for (let o = 0; o + 128 <= dir.length; o += 128) { const nl = dv.getUint16(o + 64, true); let name = ""; for (let i = 0; i < nl / 2 - 1; i++) name += String.fromCharCode(dv.getUint16(o + 2 * i, true)); ents.push({name, type: dir[o + 66], start: dv.getInt32(o + 116, true), size: dv.getUint32(o + 120, true)}); }
+    const root = ents[0], mini = readBig(root.start, root.size), mfat = [];
+    const mfs = v.getInt32(60, true); if (mfs >= 0) { const mb = readBig(mfs), mv = new DataView(mb.buffer); for (let i = 0; i < mb.length / 4; i++) mfat.push(mv.getInt32(4 * i, true)); }
+    const cutoff = v.getUint32(56, true);
+    return name => { const e = ents.find(x => x.name === name && x.type === 2); if (!e) return null;
+      if (e.size >= cutoff) return readBig(e.start, e.size);
+      const o = new Uint8Array(e.size); let p = 0; for (const x of chain(e.start, mfat)) { const n = Math.min(mss, e.size - p); o.set(mini.subarray(x * mss, x * mss + n), p); p += n; if (p >= e.size) break; } return o; };
+  }
+  async function standard(info, pkg, pw) {
+    const v = new DataView(info.buffer, info.byteOffset, info.byteLength), hs = v.getUint32(8, true), h = 12;
+    let keyBits = v.getUint32(h + 16, true) || 128;
+    const p = 12 + hs, saltSize = v.getUint32(p, true), salt = info.slice(p + 4, p + 4 + saltSize), q = p + 4 + saltSize;
+    const encVer = info.slice(q, q + 16), encVerHash = info.slice(q + 20, q + 52);
+    let H = sha1(cat(salt, utf16(pw))); for (let i = 0; i < 50000; i++) H = sha1(cat(u32(i), H)); H = sha1(cat(H, u32(0)));
+    const b1 = new Uint8Array(64).fill(0x36), b2 = new Uint8Array(64).fill(0x5c); for (let i = 0; i < 20; i++) { b1[i] ^= H[i]; b2[i] ^= H[i]; }
+    const key = cat(sha1(b1), sha1(b2)).slice(0, keyBits / 8);
+    const ver = await aesEcb(key, encVer), vh = await aesEcb(key, encVerHash);
+    if (!eq(sha1(ver), vh, 20)) return null;
+    const size = new DataView(pkg.buffer, pkg.byteOffset).getUint32(0, true), data = pkg.subarray(8);
+    return (await aesEcb(key, data.subarray(0, data.length - data.length % 16))).slice(0, size);
+  }
+  async function agile(info, pkg, pw) {
+    const xml = new TextDecoder().decode(info.subarray(8)), at = (tag, a) => { const m = xml.match(new RegExp("<(?:\\w+:)?" + tag + "\\b[^>]*\\b" + a + '="([^"]*)"')); return m ? m[1] : ""; };
+    const kd = {salt: b64(at("keyData", "saltValue")), hash: at("keyData", "hashAlgorithm"), bs: +at("keyData", "blockSize") || 16};
+    const ek = {spin: +at("encryptedKey", "spinCount"), salt: b64(at("encryptedKey", "saltValue")), hash: at("encryptedKey", "hashAlgorithm"), bits: +at("encryptedKey", "keyBits"),
+      ev: b64(at("encryptedKey", "encryptedKeyValue")), vi: b64(at("encryptedKey", "encryptedVerifierHashInput")), vv: b64(at("encryptedKey", "encryptedVerifierHashValue"))};
+    const hs = syncHash(ek.hash), ha = hashOf(ek.hash);
+    let H = hs ? hs(cat(ek.salt, utf16(pw))) : await ha(cat(ek.salt, utf16(pw)));
+    if (hs) { for (let i = 0; i < ek.spin; i++) H = hs(cat(u32(i), H)); } else { for (let i = 0; i < ek.spin; i++) H = await ha(cat(u32(i), H)); }
+    const der = async blk => fit(await ha(cat(H, new Uint8Array(blk))), ek.bits / 8, 0x36), iv = fit(ek.salt, 16, 0x36);
+    const inp = await aesRaw(await der([0xfe,0xa7,0xd2,0x76,0x3b,0x4b,0x9e,0x79]), iv, ek.vi);
+    const vh = await aesRaw(await der([0xd7,0xaa,0x0f,0x6d,0x30,0x61,0x34,0x4e]), iv, ek.vv);
+    const hin = await ha(inp.slice(0, ek.salt.length)); if (!eq(hin, vh, hin.length)) return null;
+    const secret = (await aesRaw(await der([0x14,0x6e,0x0b,0xe7,0xab,0xac,0xd0,0xd6]), iv, ek.ev)).slice(0, ek.bits / 8);
+    const key = await crypto.subtle.importKey("raw", secret, "AES-CBC", false, ["encrypt", "decrypt"]), kh = hashOf(kd.hash);
+    const size = new DataView(pkg.buffer, pkg.byteOffset).getUint32(0, true), data = pkg.subarray(8), out = new Uint8Array(size);
+    for (let i = 0, p = 0; p < size; i++, p += 4096) {
+      let seg = data.subarray(p, Math.min(p + 4096, data.length)); if (seg.length % 16) seg = fit(seg, seg.length + 16 - seg.length % 16, 0);
+      const d = await aesRaw(null, fit(await kh(cat(kd.salt, u32(i))), kd.bs, 0x36), seg, key);
+      out.set(d.subarray(0, Math.min(4096, size - p)), p);
+    }
+    return out;
+  }
+  // trả về ArrayBuffer của file .xlsx đã giải mã, hoặc null nếu sai mật khẩu
+  async function decrypt(ab, pw) {
+    const get = cfb(new Uint8Array(ab)), info = get("EncryptionInfo"), pkg = get("EncryptedPackage");
+    if (!info || !pkg) throw new Error("File được bảo vệ theo kiểu app chưa hỗ trợ");
+    const vmaj = info[0] | info[1] << 8, vmin = info[2] | info[3] << 8;
+    const out = vmaj === 4 && vmin === 4 ? await agile(info, pkg, pw) : await standard(info, pkg, pw);
+    return out ? out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength) : null;
+  }
+  const isOle = ab => { const u = new Uint8Array(ab, 0, 8); return u[0] === 0xd0 && u[1] === 0xcf && u[2] === 0x11 && u[3] === 0xe0; };
+  return {decrypt, isOle};
+})();
+
+let lastPw = null; // chỉ nhớ trong lúc app đang mở, không lưu lại
+function askPw(name, wrong){
+  return new Promise(res => {
+    const z = document.createElement("div"); z.className = "sheet on"; z.style.zIndex = 26;
+    z.innerHTML = `<div class="panel"><h3 style="font-size:22px">File có mật khẩu</h3><p class="note">${esc(name)}</p>${wrong ? '<p style="color:var(--acc);font-weight:600">Sai mật khẩu, thử lại.</p>' : ""}<input id="pwi" type="password" autocomplete="off" placeholder="Nhập mật khẩu mở file" style="width:100%;font-size:18px;padding:14px;border-radius:12px;border:2px solid var(--ink);background:var(--card);color:var(--ink)"><p class="note">Mật khẩu chỉ dùng để mở file ngay trên máy này, không lưu lại, không gửi đi đâu.</p><div class="btns"><button class="btn" id="pwo">Mở file</button><button class="btn ghost" id="pwc">Huỷ</button></div></div>`;
+    document.body.appendChild(z);
+    const i = z.querySelector("#pwi"); setTimeout(() => i.focus(), 50);
+    const done = v => { z.remove(); res(v); };
+    z.querySelector("#pwo").onclick = () => done(i.value); z.querySelector("#pwc").onclick = () => done(null);
+    i.onkeydown = e => { if (e.key === "Enter") done(i.value); };
+  });
+}
+async function openFile(file){
+  let ab = await file.arrayBuffer();
+  if (!OC.isOle(ab)) return ab;
+  if (lastPw !== null) { const r = await OC.decrypt(ab, lastPw); if (r) return r; }
+  let wrong = false;
+  for (;;) {
+    const pw = await askPw(file.name, wrong); if (pw === null) throw new Error("Đã huỷ mở file");
+    toast("Đang mở khoá file…");
+    const r = await OC.decrypt(ab, pw);
+    if (r) { lastPw = pw; return r; }
+    wrong = true;
+  }
+}
 const IMG = "\u0001IMG:";
 const resolvePath = (base, t) => { if (t.startsWith("/")) return t.slice(1); const p = base.split("/"); p.pop(); for (const x of t.split("/")) { if (x === "..") p.pop(); else if (x !== ".") p.push(x); } return p.join("/"); };
 const relsOf = async (z, path) => { const i = path.lastIndexOf("/"), x = await z.read(path.slice(0, i) + "/_rels/" + path.slice(i + 1) + ".rels"); const m = {}; if (x) for (const r of x.matchAll(/<(?:\w+:)?Relationship\b([^>]*)>/g)) { const id = (r[1].match(/\bId="([^"]+)"/) || [])[1], t = (r[1].match(/\bTarget="([^"]+)"/) || [])[1], ty = (r[1].match(/\bType="([^"]+)"/) || [])[1] || ""; if (id && t) m[id] = {t: resolvePath(path, t), ty}; } return m; };
@@ -640,12 +810,12 @@ function renderData(d){
     ${x ? `<button class="btn warn" data-del="${sec}">Xoá khỏi máy</button>` : `<button class="btn ghost" data-sample="${sec}">Dùng dữ liệu mẫu</button>`}</div></div>`; };
   const np = Object.keys(st.photoMap || {}).length;
   const photoCard = `<div class="card"><strong>Ảnh từ file khác</strong><p class="note">Dùng khi file dữ liệu có ảnh mờ/nhỏ (ví dụ file đã qua macro gộp). Chọn file Excel còn giữ ảnh gốc rõ nét: app ghép ảnh vào đúng người theo số định danh (hoặc họ tên + ngày sinh), cho cả 3 phần. Ảnh ở đây được ưu tiên hơn ảnh trong file dữ liệu.${np ? `<br><strong>Đang có ${np.toLocaleString("vi-VN")} ảnh bổ sung.</strong>` : ""}</p><div class="btns"><label class="btn">Chọn file ảnh<input type="file" accept=".xlsx" data-f="photos" hidden></label>${np ? '<button class="btn warn" data-delph="1">Xoá ảnh bổ sung</button>' : ""}</div></div>`;
-  $("view").innerHTML = `<div class="card"><strong>Nạp cả file một lần</strong><p class="note">Chọn file Excel có nhiều sheet. App tự lấy sheet có tên chứa "Thường trú", "Tạm trú", "Nơi ở hiện tại" cho từng phần; các sheet khác (ví dụ "Tài khoản") bị bỏ qua.</p><div class="btns"><label class="btn">Chọn file Excel<input type="file" accept=".xlsx" data-f="all" hidden></label></div></div>` + SECS.map(box).join("") + photoCard + `<div class="card"><strong>Lưu ý bảo mật</strong><p class="note">File được đọc ngay trên điện thoại và lưu trong bộ nhớ của trình duyệt trên máy này. Ứng dụng không gửi dữ liệu đi đâu. Nên đặt mã khoá cho iPhone và bấm "Xoá khỏi máy" khi không còn cần dùng. Thay file mới sẽ ghi đè dữ liệu cũ. Hỗ trợ .xlsx (đọc mọi sheet có cột "Họ Tên", tự gộp các sheet cùng tiêu đề) và .csv.</p><p class="note">Phiên bản 19</p><p class="note">Ghi chú và đánh dấu tiền án/tiền sự lưu riêng trên máy, giữ nguyên khi thay file Excel (khớp theo số định danh, nếu không có thì theo họ tên + ngày sinh).</p><div class="btns"><button class="btn warn" data-delnotes="1">Xoá toàn bộ ghi chú</button></div></div>`;
+  $("view").innerHTML = `<div class="card"><strong>Nạp cả file một lần</strong><p class="note">Chọn file Excel có nhiều sheet. App tự lấy sheet có tên chứa "Thường trú", "Tạm trú", "Nơi ở hiện tại" cho từng phần; các sheet khác (ví dụ "Tài khoản") bị bỏ qua.</p><div class="btns"><label class="btn">Chọn file Excel<input type="file" accept=".xlsx" data-f="all" hidden></label></div></div>` + SECS.map(box).join("") + photoCard + `<div class="card"><strong>Lưu ý bảo mật</strong><p class="note">File được đọc ngay trên điện thoại và lưu trong bộ nhớ của trình duyệt trên máy này. Ứng dụng không gửi dữ liệu đi đâu. Nên đặt mã khoá cho iPhone và bấm "Xoá khỏi máy" khi không còn cần dùng. Thay file mới sẽ ghi đè dữ liệu cũ. Hỗ trợ .xlsx (đọc mọi sheet có cột "Họ Tên", tự gộp các sheet cùng tiêu đề) và .csv.</p><p class="note">Phiên bản 20</p><p class="note">Ghi chú và đánh dấu tiền án/tiền sự lưu riêng trên máy, giữ nguyên khi thay file Excel (khớp theo số định danh, nếu không có thì theo họ tên + ngày sinh).</p><div class="btns"><button class="btn warn" data-delnotes="1">Xoá toàn bộ ghi chú</button></div></div>`;
 }
 async function loadPhotos(file){
   toast("Đang đọc ảnh từ " + file.name + "…");
   try {
-    const sheets = await readXlsx(await file.arrayBuffer(), (n, t) => toast(`Đang xử lý ảnh ${n}/${t}…`));
+    const sheets = await readXlsx(await openFile(file), (n, t) => toast(`Đang xử lý ảnh ${n}/${t}…`));
     st.photoMap = st.photoMap || {}; let n = 0, miss = 0;
     for (const sh of sheets) {
       const pick = [sh]; pick.imgs = sheets.imgs;
@@ -676,7 +846,7 @@ const sheetFor = (sec, sheets) => sheets.find(x => norm(x.name).includes(SHEETKE
 async function load(sec, file){
   toast("Đang đọc " + file.name + "…");
   try {
-    const sheets = /\.csv$/i.test(file.name) ? [{name: "CSV", rows: readCsv(await file.text())}] : await readXlsx(await file.arrayBuffer(), (n, t) => toast(`Đang xử lý ảnh ${n}/${t}…`));
+    const sheets = /\.csv$/i.test(file.name) ? [{name: "CSV", rows: readCsv(await file.text())}] : await readXlsx(await openFile(file), (n, t) => toast(`Đang xử lý ảnh ${n}/${t}…`));
     if (!sheets.some(x => x.rows.length)) throw new Error("File trống");
     const done = [];
     for (const k of (sec === "all" ? SECS : [sec])) {
