@@ -547,15 +547,19 @@ const digits = v => String(v || "").replace(/\D/g, "");
 const addrN = v => norm(v).replace(/[^a-z0-9]+/g, " ").trim();
 const addrMatch = (a, b) => a && b && (a.startsWith(b) || b.startsWith(a));
 const addrCol = d => { const hn = d.headers.map(norm); let i = hn.indexOf("dia chi thuong tru"); if (i < 0) i = hn.findIndex(x => x.includes("thuong tru") && !x.includes("trang thai")); if (i < 0) i = hn.findIndex(x => x.includes("hktt")); if (i < 0) i = hn.findIndex(x => x.includes("dia chi")); return i; };
+// chỉ lấy: diện đối tượng, tiền án, tiền sự
+const recKind = h => { const n = norm(h); return /dien doi tuong|loai doi tuong|dien quan ly|doi tuong/.test(n) ? 0 : /tien an/.test(n) ? 1 : /tien su/.test(n) ? 2 : -1; };
+const recKeep = e => e.filter(([h]) => recKind(h) > -1).sort((a, b) => recKind(a[0]) - recKind(b[0]));
 function recFile(d, r){
   const m = st.recMap; if (!m || !m.byId) return null;
   const idn = d.c.id > -1 ? digits(r[d.c.id]) : "";
-  if (idn.length >= 9 && m.byId[idn]) return m.byId[idn];
+  const clean = L => { const o = L.map(recKeep).filter(e => e.length); return o.length ? o : null; };
+  if (idn.length >= 9 && m.byId[idn]) return clean(m.byId[idn]);
   const nm = d.c.ten > -1 ? norm(r[d.c.ten]) : ""; if (!nm || !m.byName[nm]) return null;
   if (d._ac === undefined) d._ac = addrCol(d);
   const a = d._ac > -1 ? addrN(r[d._ac]) : ""; if (!a) return null;
   const hit = m.byName[nm].filter(x => addrMatch(a, x.addr)).map(x => x.e);
-  return hit.length ? hit : null;
+  return hit.length ? clean(hit) : null;
 }
 const recExcel = (d, r) => recBase(d, r) || !!recFile(d, r);
 const dqlExcel = (d, r) => ["dql","ndql","nddql"].some(k => d.c[k] > -1 && mean(r[d.c[k]]));
@@ -709,7 +713,7 @@ function openPerson(i, keep){
   if (recExcel(d, r) || dqlExcel(d, r)) {
     const line2 = (t, n, c) => (mean(n) || mean(c)) ? `<div><strong>${t}${mean(n) ? ": " + esc(n) : ""}</strong>${mean(c) ? "<br>" + esc(c) : ""}</div>` : "";
     const rf = recFile(d, r);
-    rb = `<div class="card rec" style="margin-top:12px"><h4>Tiền án / tiền sự / diện quản lý</h4>${rf ? rf.map(e => `<div><strong>Theo file TA/TS</strong>${e.map(([h, v]) => `<br><span class="note">${esc(h)}:</span> ${esc(v)}`).join("")}</div>`).join("") : ""}${line2("Tiền án", g("sta"), g("nta"))}${line2("Tiền sự", g("sts"), g("nts"))}${dqlExcel(d, r) ? `<div><strong>Diện quản lý${mean(g("dql")) ? ": " + esc(g("dql")) : ""}</strong>${mean(g("ndql")) ? "<br>Ngày đưa vào: " + esc(g("ndql")) : ""}${mean(g("nddql")) ? "<br>" + esc(g("nddql")) : ""}</div>` : ""}</div>`;
+    rb = `<div class="card rec" style="margin-top:12px"><h4>Tiền án / tiền sự / diện quản lý</h4>${rf ? rf.map(e => `<div>${e.map(([h, v]) => `<strong>${esc(h)}:</strong> ${esc(v)}`).join("<br>")}</div>`).join("") : ""}${line2("Tiền án", g("sta"), g("nta"))}${line2("Tiền sự", g("sts"), g("nts"))}${dqlExcel(d, r) ? `<div><strong>Diện quản lý${mean(g("dql")) ? ": " + esc(g("dql")) : ""}</strong>${mean(g("ndql")) ? "<br>Ngày đưa vào: " + esc(g("ndql")) : ""}${mean(g("nddql")) ? "<br>" + esc(g("nddql")) : ""}</div>` : ""}</div>`;
   }
   let fam = "";
   if (d.c.hs > -1 && r[d.c.hs]) {
@@ -800,7 +804,7 @@ function drawFlag(){
   const rows = flagRows(), fl = $("flist");
   const txt = x => { const {d, r} = x, g = k => d.c[k] > -1 && mean(r[d.c[k]]) ? r[d.c[k]] : ""; const nr = st.notes[x.sec + "|" + pkey(d, r)] || {};
     const rf = recFile(d, r);
-    return [rf && "File TA/TS: " + rf.map(e => e.filter(([h]) => /tien an|tien su|toi danh|ban an|hanh vi|noi dung/.test(norm(h))).map(([, v]) => v).join("; ") || e.slice(0, 2).map(([, v]) => v).join("; ")).join(" | "), g("nta") && "TA: " + g("nta"), g("nts") && "TS: " + g("nts"), x.dq && ("DQL" + (g("dql") ? ": " + g("dql") : "")), nr.flagText && "Bổ sung: " + nr.flagText].filter(Boolean).join(" · "); };
+    return [rf && rf.map(e => e.map(([h, v]) => h + ": " + v).join("; ")).join(" | "), g("nta") && "TA: " + g("nta"), g("nts") && "TS: " + g("nts"), x.dq && ("DQL" + (g("dql") ? ": " + g("dql") : "")), nr.flagText && "Bổ sung: " + nr.flagText].filter(Boolean).join(" · "); };
   fl.innerHTML = `<p class="note"><strong>${rows.length.toLocaleString("vi-VN")}</strong> người phù hợp${st.f.place ? ` · nơi ở hiện tại có "${esc(st.f.place)}"` : ""}</p>` +
     (rows.length ? `<div class="btns" style="margin:0 0 10px"><button class="btn ghost" id="cpl">Sao chép danh sách</button></div>` : "") +
     rows.map(x => { const {d, r} = x, ph = photo(d, r); return `<button class="res${ph ? " ph" : ""}" data-i="${x.i}" data-sec="${x.sec}">${ph ? imgTag(ph) : ""}<b>${esc(d.c.ten > -1 ? r[d.c.ten] : "")}${x.ta ? '<span class="badge">TA/TS</span>' : ""}${x.dq ? '<span class="badge">DQL</span>' : ""}</b><span>${esc([d.c.ns > -1 ? r[d.c.ns] : "", d.c.id > -1 ? r[d.c.id] : ""].filter(Boolean).join(" · "))}</span><span>Nơi ở: ${esc(noiO(d, r) || "(trống)")}</span><span class="note">${esc(x.secs.join(", "))}${d.c.tt > -1 && r[d.c.tt] ? " · " + esc(r[d.c.tt]) : ""}</span><span>${esc(txt(x))}</span></button>`; }).join("") +
@@ -845,8 +849,8 @@ function renderData(d){
   const np = Object.keys(st.photoMap || {}).length;
   const photoCard = `<div class="card"><strong>Ảnh từ file khác</strong><p class="note">Dùng khi file dữ liệu có ảnh mờ/nhỏ (ví dụ file đã qua macro gộp). Chọn file Excel còn giữ ảnh gốc rõ nét: app ghép ảnh vào đúng người theo số định danh (hoặc họ tên + ngày sinh), cho cả 3 phần. Ảnh ở đây được ưu tiên hơn ảnh trong file dữ liệu.${np ? `<br><strong>Đang có ${np.toLocaleString("vi-VN")} ảnh bổ sung.</strong>` : ""}</p><div class="btns"><label class="btn">Chọn file ảnh<input type="file" accept=".xlsx" data-f="photos" hidden></label>${np ? '<button class="btn warn" data-delph="1">Xoá ảnh bổ sung</button>' : ""}</div></div>`;
   const rm = st.recMap && st.recMap.total ? st.recMap : null;
-  const recCard = `<div class="card"><strong>File tiền án / tiền sự</strong><p class="note">File riêng chứa thông tin tiền án, tiền sự. App ghép vào đúng người theo <strong>số CCCD</strong>; dòng nào không có CCCD thì theo <strong>họ tên + địa chỉ thường trú</strong>. Thông tin hiện trong khối đỏ của từng người, áp dụng cho cả 3 phần, giữ nguyên khi thay file dữ liệu.${rm ? `<br><strong>${esc(rm.file)}</strong> · ${rm.total.toLocaleString("vi-VN")} dòng · ghép được ${(rm.ok || 0).toLocaleString("vi-VN")} · nạp lúc ${esc(rm.at)}` : ""}</p><div class="btns"><label class="btn">${rm ? "Thay file TA/TS" : "Chọn file TA/TS"}<input type="file" accept=".xlsx" data-f="rec" hidden></label>${rm ? '<button class="btn warn" data-delrec="1">Xoá file TA/TS</button>' : ""}</div>${rm && rm.unmatched.length ? `<details class="fam"><summary>${rm.unmatched.length.toLocaleString("vi-VN")} dòng chưa ghép được</summary><p class="note">Không tìm thấy người có cùng CCCD (hoặc cùng họ tên + địa chỉ thường trú) trong dữ liệu đang nạp.</p>${rm.unmatched.map(x => `<div class="note" style="padding:6px 0;border-top:1px solid var(--line)">${esc(x)}</div>`).join("")}</details>` : ""}</div>`;
-  $("view").innerHTML = `<div class="card"><strong>Nạp cả file một lần</strong><p class="note">Chọn file Excel có nhiều sheet. App tự lấy sheet có tên chứa "Thường trú", "Tạm trú", "Nơi ở hiện tại" cho từng phần; các sheet khác (ví dụ "Tài khoản") bị bỏ qua.</p><div class="btns"><label class="btn">Chọn file Excel<input type="file" accept=".xlsx" data-f="all" hidden></label></div></div>` + SECS.map(box).join("") + recCard + photoCard + `<div class="card"><strong>Lưu ý bảo mật</strong><p class="note">File được đọc ngay trên điện thoại và lưu trong bộ nhớ của trình duyệt trên máy này. Ứng dụng không gửi dữ liệu đi đâu. Nên đặt mã khoá cho iPhone và bấm "Xoá khỏi máy" khi không còn cần dùng. Thay file mới sẽ ghi đè dữ liệu cũ. Hỗ trợ .xlsx (đọc mọi sheet có cột "Họ Tên", tự gộp các sheet cùng tiêu đề) và .csv.</p><p class="note">Phiên bản 22</p><p class="note">Ghi chú và đánh dấu tiền án/tiền sự lưu riêng trên máy, giữ nguyên khi thay file Excel (khớp theo số định danh, nếu không có thì theo họ tên + ngày sinh).</p><div class="btns"><button class="btn warn" data-delnotes="1">Xoá toàn bộ ghi chú</button></div></div>`;
+  const recCard = `<div class="card"><strong>File tiền án / tiền sự</strong><p class="note">File riêng chứa thông tin tiền án, tiền sự. App chỉ lấy 3 cột: <strong>diện đối tượng, tiền án, tiền sự</strong> (cột nào trống thì không hiện). App ghép vào đúng người theo <strong>số CCCD</strong>; dòng nào không có CCCD thì theo <strong>họ tên + địa chỉ thường trú</strong>. Thông tin hiện trong khối đỏ của từng người, áp dụng cho cả 3 phần, giữ nguyên khi thay file dữ liệu.${rm ? `<br><strong>${esc(rm.file)}</strong> · ${rm.total.toLocaleString("vi-VN")} dòng · ghép được ${(rm.ok || 0).toLocaleString("vi-VN")} · nạp lúc ${esc(rm.at)}` : ""}</p><div class="btns"><label class="btn">${rm ? "Thay file TA/TS" : "Chọn file TA/TS"}<input type="file" accept=".xlsx" data-f="rec" hidden></label>${rm ? '<button class="btn warn" data-delrec="1">Xoá file TA/TS</button>' : ""}</div>${rm && rm.unmatched.length ? `<details class="fam"><summary>${rm.unmatched.length.toLocaleString("vi-VN")} dòng chưa ghép được</summary><p class="note">Không tìm thấy người có cùng CCCD (hoặc cùng họ tên + địa chỉ thường trú) trong dữ liệu đang nạp.</p>${rm.unmatched.map(x => `<div class="note" style="padding:6px 0;border-top:1px solid var(--line)">${esc(x)}</div>`).join("")}</details>` : ""}</div>`;
+  $("view").innerHTML = `<div class="card"><strong>Nạp cả file một lần</strong><p class="note">Chọn file Excel có nhiều sheet. App tự lấy sheet có tên chứa "Thường trú", "Tạm trú", "Nơi ở hiện tại" cho từng phần; các sheet khác (ví dụ "Tài khoản") bị bỏ qua.</p><div class="btns"><label class="btn">Chọn file Excel<input type="file" accept=".xlsx" data-f="all" hidden></label></div></div>` + SECS.map(box).join("") + recCard + photoCard + `<div class="card"><strong>Lưu ý bảo mật</strong><p class="note">File được đọc ngay trên điện thoại và lưu trong bộ nhớ của trình duyệt trên máy này. Ứng dụng không gửi dữ liệu đi đâu. Nên đặt mã khoá cho iPhone và bấm "Xoá khỏi máy" khi không còn cần dùng. Thay file mới sẽ ghi đè dữ liệu cũ. Hỗ trợ .xlsx (đọc mọi sheet có cột "Họ Tên", tự gộp các sheet cùng tiêu đề) và .csv.</p><p class="note">Phiên bản 23</p><p class="note">Ghi chú và đánh dấu tiền án/tiền sự lưu riêng trên máy, giữ nguyên khi thay file Excel (khớp theo số định danh, nếu không có thì theo họ tên + ngày sinh).</p><div class="btns"><button class="btn warn" data-delnotes="1">Xoá toàn bộ ghi chú</button></div></div>`;
 }
 async function loadRec(file){
   toast("Đang đọc file tiền án/tiền sự…");
@@ -860,7 +864,7 @@ async function loadRec(file){
       const ac = addrCol(d), hn = d.headers.map(norm);
       const skip = new Set([d.c.id, d.c.ten, ac, hn.indexOf("stt"), d.c.img].filter(i => i > -1));
       for (const r of d.rows) {
-        const e = d.headers.map((h, k) => [h, r[k], k]).filter(([h, v, k]) => h && !skip.has(k) && mean(v) && !String(v).startsWith(IMG)).map(([h, v]) => [h, v]);
+        const e = recKeep(d.headers.map((h, k) => [h, r[k], k]).filter(([h, v, k]) => h && !skip.has(k) && mean(v) && !String(v).startsWith(IMG)).map(([h, v]) => [h, v]));
         if (!e.length) continue;
         const idn = d.c.id > -1 ? digits(r[d.c.id]) : "", nm = d.c.ten > -1 ? norm(r[d.c.ten]) : "", a = ac > -1 ? addrN(r[ac]) : "";
         if (idn.length < 9 && !(nm && a)) continue;
