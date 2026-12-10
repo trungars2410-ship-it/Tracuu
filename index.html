@@ -395,7 +395,8 @@ async function readXlsx(ab, progress){
   const out = [], media = new Set();
   for (const sh0 of sheets) {
     const sh = await z.read(sh0.path); if (!sh) continue;
-    const rows = [];
+    const rows = [], ht = [];
+    const dRH = +((sh.match(/<(?:\w+:)?sheetFormatPr\b[^>]*\bdefaultRowHeight="([\d.]+)"/) || [])[1] || 15);
     for (const rm of sh.matchAll(/<(?:\w+:)?row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?row>)/g)) {
       const row = [], body0 = rm[2] || "", rn = +((rm[1].match(/\br="(\d+)"/) || [])[1] || rows.length + 1);
       for (const cm of body0.matchAll(/<(?:\w+:)?c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?c>)/g)) {
@@ -410,6 +411,7 @@ async function readXlsx(ab, progress){
         row[r ? colIdx(r) : row.length] = val;
       }
       rows[rn - 1] = Array.from(row, x => x ?? "");
+      const hm = rm[1].match(/\bht="([\d.]+)"/); ht[rn - 1] = /\bhidden="(1|true)"/.test(rm[1]) ? 0 : hm ? +hm[1] : dRH;
     }
     // ảnh nổi (chèn lên trên ô): drawing của sheet
     try {
@@ -417,13 +419,27 @@ async function readXlsx(ab, progress){
       for (const id in srels) if (/\/drawing$/.test(srels[id].ty)) {
         const dp = srels[id].t, dx = await z.read(dp); if (!dx) continue;
         const drels = await relsOf(z, dp);
+        // ảnh nổi: gán cho dòng mà ảnh phủ lên nhiều nhất (không chỉ dựa vào góc trên-trái)
+        const EMU = 12700, H = i => (ht[i] ?? dRH) * EMU, top = [0];
+        const yTop = i => { while (top.length <= i) top.push(top[top.length - 1] + H(top.length - 1)); return top[i]; };
+        const best = {};
         for (const an of dx.matchAll(/<(?:\w+:)?(twoCellAnchor|oneCellAnchor)\b[\s\S]*?<\/(?:\w+:)?\1>/g)) {
-          const fr = an[0].match(/<(?:\w+:)?from>[\s\S]*?<(?:\w+:)?col>(\d+)<\/(?:\w+:)?col>[\s\S]*?<(?:\w+:)?row>(\d+)<\/(?:\w+:)?row>/);
+          const fr = an[0].match(/<(?:\w+:)?from>[\s\S]*?<(?:\w+:)?col>(\d+)<\/(?:\w+:)?col>[\s\S]*?<(?:\w+:)?row>(\d+)<\/(?:\w+:)?row>\s*<(?:\w+:)?rowOff>(-?\d+)/);
+          const to = an[0].match(/<(?:\w+:)?to>[\s\S]*?<(?:\w+:)?row>(\d+)<\/(?:\w+:)?row>\s*<(?:\w+:)?rowOff>(-?\d+)/);
+          const ext = an[0].match(/<(?:\w+:)?ext\b[^>]*\bcy="(\d+)"/);
           const em = an[0].match(/<(?:\w+:)?blip\b[^>]*\br:embed="([^"]+)"/);
           if (!fr || !em || !drels[em[1]]) continue;
-          const c = +fr[1], ri = +fr[2], p = drels[em[1]].t;
+          const c = +fr[1], r0 = +fr[2], p = drels[em[1]].t;
+          const y1 = yTop(r0) + +fr[3];
+          const y2 = an[1] === "twoCellAnchor" && to ? yTop(+to[1]) + +to[2] : y1 + (ext ? +ext[1] : H(r0));
+          let ri = r0, ov = -1;
+          for (let i = r0; i < r0 + 50 && yTop(i) < y2; i++) { const o = Math.min(y2, yTop(i) + H(i)) - Math.max(y1, yTop(i)); if (o > ov + 1) { ov = o; ri = i; } }
+          if (!best[ri] || ov > best[ri].ov) best[ri] = {ov, c, p};
+        }
+        for (const ri in best) {
+          const {c, p} = best[ri];
           if (!rows[ri]) rows[ri] = [];
-          if (!String(rows[ri][c] || "").startsWith(IMG)) { while (rows[ri].length < c) rows[ri].push(""); rows[ri][c] = IMG + p; media.add(p); }
+          if (!rows[ri].some(x => String(x || "").startsWith(IMG))) { while (rows[ri].length < c) rows[ri].push(""); rows[ri][c] = IMG + p; media.add(p); }
         }
       }
     } catch (e) {}
@@ -525,7 +541,23 @@ function pkey(d, r){
   return "nt:" + norm(d.c.ten > -1 ? r[d.c.ten] : r.join(" ")) + "|" + (d.c.ns > -1 ? r[d.c.ns] : "");
 }
 const mean = v => { const n = norm(v); return n !== "" && !["0","khong","khong co","-","--","x","none"].includes(n); };
-const recExcel = (d, r) => ["sta","nta","sts","nts"].some(k => d.c[k] > -1 && mean(r[d.c[k]]));
+const recBase = (d, r) => ["sta","nta","sts","nts"].some(k => d.c[k] > -1 && mean(r[d.c[k]]));
+// file tiền án/tiền sự riêng: ghép theo số CCCD, không có thì theo họ tên + địa chỉ thường trú
+const digits = v => String(v || "").replace(/\D/g, "");
+const addrN = v => norm(v).replace(/[^a-z0-9]+/g, " ").trim();
+const addrMatch = (a, b) => a && b && (a.startsWith(b) || b.startsWith(a));
+const addrCol = d => { const hn = d.headers.map(norm); let i = hn.indexOf("dia chi thuong tru"); if (i < 0) i = hn.findIndex(x => x.includes("thuong tru") && !x.includes("trang thai")); if (i < 0) i = hn.findIndex(x => x.includes("hktt")); if (i < 0) i = hn.findIndex(x => x.includes("dia chi")); return i; };
+function recFile(d, r){
+  const m = st.recMap; if (!m || !m.byId) return null;
+  const idn = d.c.id > -1 ? digits(r[d.c.id]) : "";
+  if (idn.length >= 9 && m.byId[idn]) return m.byId[idn];
+  const nm = d.c.ten > -1 ? norm(r[d.c.ten]) : ""; if (!nm || !m.byName[nm]) return null;
+  if (d._ac === undefined) d._ac = addrCol(d);
+  const a = d._ac > -1 ? addrN(r[d._ac]) : ""; if (!a) return null;
+  const hit = m.byName[nm].filter(x => addrMatch(a, x.addr)).map(x => x.e);
+  return hit.length ? hit : null;
+}
+const recExcel = (d, r) => recBase(d, r) || !!recFile(d, r);
 const dqlExcel = (d, r) => ["dql","ndql","nddql"].some(k => d.c[k] > -1 && mean(r[d.c[k]]));
 const hasRec = (d, r) => recExcel(d, r) || !!(st.notes[nkey(d, r)] || {}).flag;
 const photo = (d, r) => { const pk = "p|" + pkey(d, r); if (st.photoMap && st.photoMap[pk]) return pk; const p = r.find(x => String(x).startsWith(IMG)); return p && d.imgs[p.slice(IMG.length)] ? d.sec + "|" + p.slice(IMG.length) : null; };
@@ -676,7 +708,8 @@ function openPerson(i, keep){
   let rb = "";
   if (recExcel(d, r) || dqlExcel(d, r)) {
     const line2 = (t, n, c) => (mean(n) || mean(c)) ? `<div><strong>${t}${mean(n) ? ": " + esc(n) : ""}</strong>${mean(c) ? "<br>" + esc(c) : ""}</div>` : "";
-    rb = `<div class="card rec" style="margin-top:12px"><h4>Tiền án / tiền sự / diện quản lý</h4>${line2("Tiền án", g("sta"), g("nta"))}${line2("Tiền sự", g("sts"), g("nts"))}${dqlExcel(d, r) ? `<div><strong>Diện quản lý${mean(g("dql")) ? ": " + esc(g("dql")) : ""}</strong>${mean(g("ndql")) ? "<br>Ngày đưa vào: " + esc(g("ndql")) : ""}${mean(g("nddql")) ? "<br>" + esc(g("nddql")) : ""}</div>` : ""}</div>`;
+    const rf = recFile(d, r);
+    rb = `<div class="card rec" style="margin-top:12px"><h4>Tiền án / tiền sự / diện quản lý</h4>${rf ? rf.map(e => `<div><strong>Theo file TA/TS</strong>${e.map(([h, v]) => `<br><span class="note">${esc(h)}:</span> ${esc(v)}`).join("")}</div>`).join("") : ""}${line2("Tiền án", g("sta"), g("nta"))}${line2("Tiền sự", g("sts"), g("nts"))}${dqlExcel(d, r) ? `<div><strong>Diện quản lý${mean(g("dql")) ? ": " + esc(g("dql")) : ""}</strong>${mean(g("ndql")) ? "<br>Ngày đưa vào: " + esc(g("ndql")) : ""}${mean(g("nddql")) ? "<br>" + esc(g("nddql")) : ""}</div>` : ""}</div>`;
   }
   let fam = "";
   if (d.c.hs > -1 && r[d.c.hs]) {
@@ -766,7 +799,8 @@ function renderFlag(tabs){
 function drawFlag(){
   const rows = flagRows(), fl = $("flist");
   const txt = x => { const {d, r} = x, g = k => d.c[k] > -1 && mean(r[d.c[k]]) ? r[d.c[k]] : ""; const nr = st.notes[x.sec + "|" + pkey(d, r)] || {};
-    return [g("nta") && "TA: " + g("nta"), g("nts") && "TS: " + g("nts"), x.dq && ("DQL" + (g("dql") ? ": " + g("dql") : "")), nr.flagText && "Bổ sung: " + nr.flagText].filter(Boolean).join(" · "); };
+    const rf = recFile(d, r);
+    return [rf && "File TA/TS: " + rf.map(e => e.filter(([h]) => /tien an|tien su|toi danh|ban an|hanh vi|noi dung/.test(norm(h))).map(([, v]) => v).join("; ") || e.slice(0, 2).map(([, v]) => v).join("; ")).join(" | "), g("nta") && "TA: " + g("nta"), g("nts") && "TS: " + g("nts"), x.dq && ("DQL" + (g("dql") ? ": " + g("dql") : "")), nr.flagText && "Bổ sung: " + nr.flagText].filter(Boolean).join(" · "); };
   fl.innerHTML = `<p class="note"><strong>${rows.length.toLocaleString("vi-VN")}</strong> người phù hợp${st.f.place ? ` · nơi ở hiện tại có "${esc(st.f.place)}"` : ""}</p>` +
     (rows.length ? `<div class="btns" style="margin:0 0 10px"><button class="btn ghost" id="cpl">Sao chép danh sách</button></div>` : "") +
     rows.map(x => { const {d, r} = x, ph = photo(d, r); return `<button class="res${ph ? " ph" : ""}" data-i="${x.i}" data-sec="${x.sec}">${ph ? imgTag(ph) : ""}<b>${esc(d.c.ten > -1 ? r[d.c.ten] : "")}${x.ta ? '<span class="badge">TA/TS</span>' : ""}${x.dq ? '<span class="badge">DQL</span>' : ""}</b><span>${esc([d.c.ns > -1 ? r[d.c.ns] : "", d.c.id > -1 ? r[d.c.id] : ""].filter(Boolean).join(" · "))}</span><span>Nơi ở: ${esc(noiO(d, r) || "(trống)")}</span><span class="note">${esc(x.secs.join(", "))}${d.c.tt > -1 && r[d.c.tt] ? " · " + esc(r[d.c.tt]) : ""}</span><span>${esc(txt(x))}</span></button>`; }).join("") +
@@ -810,7 +844,43 @@ function renderData(d){
     ${x ? `<button class="btn warn" data-del="${sec}">Xoá khỏi máy</button>` : `<button class="btn ghost" data-sample="${sec}">Dùng dữ liệu mẫu</button>`}</div></div>`; };
   const np = Object.keys(st.photoMap || {}).length;
   const photoCard = `<div class="card"><strong>Ảnh từ file khác</strong><p class="note">Dùng khi file dữ liệu có ảnh mờ/nhỏ (ví dụ file đã qua macro gộp). Chọn file Excel còn giữ ảnh gốc rõ nét: app ghép ảnh vào đúng người theo số định danh (hoặc họ tên + ngày sinh), cho cả 3 phần. Ảnh ở đây được ưu tiên hơn ảnh trong file dữ liệu.${np ? `<br><strong>Đang có ${np.toLocaleString("vi-VN")} ảnh bổ sung.</strong>` : ""}</p><div class="btns"><label class="btn">Chọn file ảnh<input type="file" accept=".xlsx" data-f="photos" hidden></label>${np ? '<button class="btn warn" data-delph="1">Xoá ảnh bổ sung</button>' : ""}</div></div>`;
-  $("view").innerHTML = `<div class="card"><strong>Nạp cả file một lần</strong><p class="note">Chọn file Excel có nhiều sheet. App tự lấy sheet có tên chứa "Thường trú", "Tạm trú", "Nơi ở hiện tại" cho từng phần; các sheet khác (ví dụ "Tài khoản") bị bỏ qua.</p><div class="btns"><label class="btn">Chọn file Excel<input type="file" accept=".xlsx" data-f="all" hidden></label></div></div>` + SECS.map(box).join("") + photoCard + `<div class="card"><strong>Lưu ý bảo mật</strong><p class="note">File được đọc ngay trên điện thoại và lưu trong bộ nhớ của trình duyệt trên máy này. Ứng dụng không gửi dữ liệu đi đâu. Nên đặt mã khoá cho iPhone và bấm "Xoá khỏi máy" khi không còn cần dùng. Thay file mới sẽ ghi đè dữ liệu cũ. Hỗ trợ .xlsx (đọc mọi sheet có cột "Họ Tên", tự gộp các sheet cùng tiêu đề) và .csv.</p><p class="note">Phiên bản 20</p><p class="note">Ghi chú và đánh dấu tiền án/tiền sự lưu riêng trên máy, giữ nguyên khi thay file Excel (khớp theo số định danh, nếu không có thì theo họ tên + ngày sinh).</p><div class="btns"><button class="btn warn" data-delnotes="1">Xoá toàn bộ ghi chú</button></div></div>`;
+  const rm = st.recMap && st.recMap.total ? st.recMap : null;
+  const recCard = `<div class="card"><strong>File tiền án / tiền sự</strong><p class="note">File riêng chứa thông tin tiền án, tiền sự. App ghép vào đúng người theo <strong>số CCCD</strong>; dòng nào không có CCCD thì theo <strong>họ tên + địa chỉ thường trú</strong>. Thông tin hiện trong khối đỏ của từng người, áp dụng cho cả 3 phần, giữ nguyên khi thay file dữ liệu.${rm ? `<br><strong>${esc(rm.file)}</strong> · ${rm.total.toLocaleString("vi-VN")} dòng · ghép được ${(rm.ok || 0).toLocaleString("vi-VN")} · nạp lúc ${esc(rm.at)}` : ""}</p><div class="btns"><label class="btn">${rm ? "Thay file TA/TS" : "Chọn file TA/TS"}<input type="file" accept=".xlsx" data-f="rec" hidden></label>${rm ? '<button class="btn warn" data-delrec="1">Xoá file TA/TS</button>' : ""}</div>${rm && rm.unmatched.length ? `<details class="fam"><summary>${rm.unmatched.length.toLocaleString("vi-VN")} dòng chưa ghép được</summary><p class="note">Không tìm thấy người có cùng CCCD (hoặc cùng họ tên + địa chỉ thường trú) trong dữ liệu đang nạp.</p>${rm.unmatched.map(x => `<div class="note" style="padding:6px 0;border-top:1px solid var(--line)">${esc(x)}</div>`).join("")}</details>` : ""}</div>`;
+  $("view").innerHTML = `<div class="card"><strong>Nạp cả file một lần</strong><p class="note">Chọn file Excel có nhiều sheet. App tự lấy sheet có tên chứa "Thường trú", "Tạm trú", "Nơi ở hiện tại" cho từng phần; các sheet khác (ví dụ "Tài khoản") bị bỏ qua.</p><div class="btns"><label class="btn">Chọn file Excel<input type="file" accept=".xlsx" data-f="all" hidden></label></div></div>` + SECS.map(box).join("") + recCard + photoCard + `<div class="card"><strong>Lưu ý bảo mật</strong><p class="note">File được đọc ngay trên điện thoại và lưu trong bộ nhớ của trình duyệt trên máy này. Ứng dụng không gửi dữ liệu đi đâu. Nên đặt mã khoá cho iPhone và bấm "Xoá khỏi máy" khi không còn cần dùng. Thay file mới sẽ ghi đè dữ liệu cũ. Hỗ trợ .xlsx (đọc mọi sheet có cột "Họ Tên", tự gộp các sheet cùng tiêu đề) và .csv.</p><p class="note">Phiên bản 22</p><p class="note">Ghi chú và đánh dấu tiền án/tiền sự lưu riêng trên máy, giữ nguyên khi thay file Excel (khớp theo số định danh, nếu không có thì theo họ tên + ngày sinh).</p><div class="btns"><button class="btn warn" data-delnotes="1">Xoá toàn bộ ghi chú</button></div></div>`;
+}
+async function loadRec(file){
+  toast("Đang đọc file tiền án/tiền sự…");
+  try {
+    const sheets = await readXlsx(await openFile(file));
+    const m = {byId: {}, byName: {}, file: file.name, at: new Date().toLocaleString("vi-VN"), total: 0, unmatched: []};
+    const rowsAll = [];
+    for (const sh of sheets) {
+      const pick = [sh]; pick.imgs = {};
+      let d; try { d = prep(build(pick, file.name), "r"); } catch (e) { continue; }
+      const ac = addrCol(d), hn = d.headers.map(norm);
+      const skip = new Set([d.c.id, d.c.ten, ac, hn.indexOf("stt"), d.c.img].filter(i => i > -1));
+      for (const r of d.rows) {
+        const e = d.headers.map((h, k) => [h, r[k], k]).filter(([h, v, k]) => h && !skip.has(k) && mean(v) && !String(v).startsWith(IMG)).map(([h, v]) => [h, v]);
+        if (!e.length) continue;
+        const idn = d.c.id > -1 ? digits(r[d.c.id]) : "", nm = d.c.ten > -1 ? norm(r[d.c.ten]) : "", a = ac > -1 ? addrN(r[ac]) : "";
+        if (idn.length < 9 && !(nm && a)) continue;
+        m.total++;
+        if (idn.length >= 9) (m.byId[idn] = m.byId[idn] || []).push(e);
+        if (nm && a) (m.byName[nm] = m.byName[nm] || []).push({addr: a, e});
+        rowsAll.push({idn, nm, a, label: [d.c.ten > -1 ? r[d.c.ten] : "", d.c.id > -1 ? r[d.c.id] : "", ac > -1 ? r[ac] : ""].filter(Boolean).join(" · ")});
+      }
+    }
+    if (!m.total) throw new Error("Không thấy dòng nào có số CCCD hoặc họ tên + địa chỉ thường trú");
+    // đếm số dòng ghép được vào dữ liệu đang có
+    const ids = new Set(), names = {};
+    for (const k of SECS) { const d = st.db[k]; if (!d) continue; const ac = addrCol(d);
+      d.rows.forEach(r => { if (d.c.id > -1) ids.add(digits(r[d.c.id])); const nm = d.c.ten > -1 ? norm(r[d.c.ten]) : ""; if (nm && ac > -1) (names[nm] = names[nm] || []).push(addrN(r[ac])); }); }
+    let ok = 0;
+    for (const x of rowsAll) { if ((x.idn.length >= 9 && ids.has(x.idn)) || (x.nm && (names[x.nm] || []).some(a => addrMatch(a, x.a)))) ok++; else if (m.unmatched.length < 300) m.unmatched.push(x.label); }
+    m.ok = ok;
+    st.recMap = m; await dbPut("recmap", m);
+    render(); toast(`Đã nạp ${m.total.toLocaleString("vi-VN")} dòng TA/TS · ghép được ${ok.toLocaleString("vi-VN")}`);
+  } catch (e) { toast("Lỗi: " + e.message); }
 }
 async function loadPhotos(file){
   toast("Đang đọc ảnh từ " + file.name + "…");
@@ -878,9 +948,10 @@ async function load(sec, file){
 $("seg").onclick = e => { const b = e.target.closest("button"); if (!b) return; st.sec = b.dataset.s; st.filter = null; st.statCol = null; $("view").innerHTML = ""; render(); };
 $("nav").onclick = e => { const b = e.target.closest("button"); if (!b) return; st.view = b.dataset.v; $("view").innerHTML = ""; render(); };
 document.addEventListener("click", async e => {
-  const t = e.target.closest("[data-i],[data-go],[data-sample],[data-del],[data-fc],[data-nt],[data-ndel],[data-delnotes],[data-delph]");
+  const t = e.target.closest("[data-i],[data-go],[data-sample],[data-del],[data-fc],[data-nt],[data-ndel],[data-delnotes],[data-delph],[data-delrec]");
   if (!t) { if (e.target.id === "sheet") $("sheet").classList.remove("on"); return; }
   if (t.dataset.nt) { st.noteTab = t.dataset.nt; render(); return; }
+  if (t.dataset.delrec) { st.recMap = null; await dbPut("recmap", null); render(); toast("Đã xoá file TA/TS"); return; }
   if (t.dataset.delph) { for (const k in st.photoMap) await dbPut(k, null, "img"); st.photoMap = {}; await dbPut("photomap", {}); for (const u of urlCache.values()) URL.revokeObjectURL(u); urlCache.clear(); render(); toast("Đã xoá ảnh bổ sung"); return; }
   if (t.dataset.ndel) { delete st.notes[t.dataset.ndel]; dbPut("notes", st.notes); render(); toast("Đã xoá"); return; }
   if (t.dataset.delnotes) { if (t.dataset.delnotes === "1") { t.dataset.delnotes = "2"; t.textContent = "Bấm lần nữa để xoá hết"; return; } st.notes = {}; dbPut("notes", st.notes); render(); toast("Đã xoá toàn bộ ghi chú và đánh dấu"); return; }
@@ -891,7 +962,7 @@ document.addEventListener("click", async e => {
   else if (t.dataset.del) { st.db[t.dataset.del] = null; await dbPut(t.dataset.del, null); await imgClear(t.dataset.del); render(); toast("Đã xoá dữ liệu " + SECT[t.dataset.del].toLowerCase()); }
   else if (t.dataset.fc !== undefined) { const d = cur(); st.filter = {col:+t.dataset.fc, val:t.dataset.fv, label:d.headers[+t.dataset.fc]}; st.q = ""; st.view = "search"; $("view").innerHTML = ""; render(); }
 });
-document.addEventListener("change", e => { if (e.target.dataset && e.target.dataset.f === "photos" && e.target.files[0]) { loadPhotos(e.target.files[0]); return; } if (e.target.dataset && e.target.dataset.f && e.target.files[0]) load(e.target.dataset.f, e.target.files[0]); });
+document.addEventListener("change", e => { if (e.target.dataset && e.target.dataset.f === "rec" && e.target.files[0]) { loadRec(e.target.files[0]); return; } if (e.target.dataset && e.target.dataset.f === "photos" && e.target.files[0]) { loadPhotos(e.target.files[0]); return; } if (e.target.dataset && e.target.dataset.f && e.target.files[0]) load(e.target.dataset.f, e.target.files[0]); });
 document.addEventListener("keydown", e => { if (e.key === "Escape") $("sheet").classList.remove("on"); });
 
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
@@ -902,6 +973,7 @@ try { if (navigator.storage && navigator.storage.persist) navigator.storage.pers
   if (idb) {
     st.notes = (await dbGet("notes")) || {};
     st.photoMap = (await dbGet("photomap")) || {};
+    st.recMap = (await dbGet("recmap")) || null;
     const old = await migrateOld();
     if (old && old.notes && !Object.keys(st.notes).length) { st.notes = old.notes; await dbPut("notes", st.notes); }
     if (old) setTimeout(() => toast("Đã nâng cấp cách lưu dữ liệu. Vui lòng nạp lại file Excel một lần."), 600);
