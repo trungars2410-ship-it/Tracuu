@@ -6,7 +6,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Tra cứu cư trú">
 <title>Tra cứu cư trú</title>
-<meta name="theme-color" content="#06222e">
+<meta name="theme-color" content="#0B1626">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -19,30 +21,31 @@ PICTURE: chính ô tra cứu và danh sách kết quả là hình ảnh; thống
 COLOUR and TYPE: nền băng #dff1f7, mực #06222e, nhấn hồng #ff2e7e; Space Grotesk cho số/tiêu đề, Inter cho chữ.
 LAYOUT: một cột cho điện thoại; thanh chọn Thường trú/Tạm trú trên cùng, ba mục Tra cứu/Thống kê/Dữ liệu.
 */
-:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--card:light-dark(#ffffff,#0d3141);--ink:light-dark(#06222e,#e6f4f8);--mut:light-dark(#4a6470,#9bb8c3);--line:light-dark(#b9dbe6,#1d4a5c);--acc:#ff2e7e;--bar:light-dark(#06222e,#7fd3ec)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:dark;--bg:#0B1626;--card:#12213A;--card2:#1A2B47;--ink:#F4EFE6;--mut:#A3AFBF;--line:#22344F;--gold:#C9A961;--acc:#C9A961;--red:#E4572E;--redt:#FF8A6B;--bar:#C9A961}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-.wrap{max-width:760px;margin:0 auto;padding:14px 16px 40px}
-h1,.num{font-family:"Space Grotesk",-apple-system,sans-serif}
-h1{font-size:30px;line-height:1.05;margin:6px 0 2px;letter-spacing:-.5px}
-.sub{color:var(--mut);font-size:14px;margin:0 0 14px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Be Vietnam Pro",-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.wrap{max-width:760px;margin:0 auto;padding:14px 16px calc(110px + env(safe-area-inset-bottom))}
+.brand{display:flex;align-items:center;gap:12px;margin:6px 0 14px}.brand svg{width:44px;height:44px;flex:none}
+h1,.num{font-family:"Playfair Display",Georgia,serif}
+h1{font-size:27px;line-height:1.1;margin:0;letter-spacing:0}
+.sub{color:var(--mut);font-size:12.5px;margin:2px 0 0}
 .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px;gap:4px}
-.seg button,.nav button{font:600 16px Inter,sans-serif;border:0;border-radius:10px;min-height:44px;background:transparent;color:var(--ink);cursor:pointer}
-.seg button.on{background:var(--ink);color:var(--bg)}
-.nav{display:flex;gap:6px;margin:12px 0 14px;border-bottom:1px solid var(--line)}
-.nav button{border-radius:0;padding:0 10px;border-bottom:3px solid transparent;color:var(--mut)}
-.nav button.on{color:var(--ink);border-bottom-color:var(--acc)}
+.seg button{font:600 15px "Be Vietnam Pro",sans-serif;border:0;border-radius:10px;min-height:42px;background:transparent;color:var(--mut);cursor:pointer}
+.seg button.on{background:var(--gold);color:#0B1626}
+.nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));z-index:8;width:min(728px,calc(100% - 24px));display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:rgba(18,33,58,.96);border:1px solid var(--line);border-radius:20px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:54px;border:0;border-radius:14px;background:transparent;color:var(--mut);font:500 12px "Be Vietnam Pro",sans-serif;cursor:pointer}
+.nav button svg{width:21px;height:21px}
+.nav button.on{color:var(--gold);background:rgba(201,169,97,.1);font-weight:600}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .search{position:sticky;top:0;z-index:2;background:var(--bg);padding:4px 0 10px}
-.search input{width:100%;font-size:18px;padding:14px 16px;border-radius:14px;border:2px solid var(--ink);background:var(--card);color:var(--ink)}
+.search input{width:100%;font-size:17px;padding:14px 16px;border-radius:16px;border:0;background:var(--ink);color:#0B1626}.search input::placeholder{color:#6B7686}
 .hint{font-size:13px;color:var(--mut);margin-top:6px}
-.chip{display:inline-flex;align-items:center;gap:6px;background:var(--acc);color:#fff;border-radius:99px;padding:4px 6px 4px 12px;font-size:14px;margin-top:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:var(--gold);color:#0B1626;border-radius:99px;padding:4px 6px 4px 12px;font-size:14px;margin-top:8px}
 .chip button{border:0;background:rgba(255,255,255,.25);color:#fff;border-radius:99px;width:28px;height:28px;font-size:16px;cursor:pointer}
 .res{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:8px;color:var(--ink);font:inherit;cursor:pointer}
 .res b{font-size:17px;display:block}
 .res span{color:var(--mut);font-size:14px;display:block}
-.res .id{font-family:"Space Grotesk",sans-serif;color:var(--ink);white-space:nowrap}
+.res .id{color:var(--gold);font-variant-numeric:tabular-nums;white-space:nowrap}
 .empty{background:var(--card);border:1px dashed var(--line);border-radius:14px;padding:22px;text-align:center;color:var(--mut)}
 .empty strong{display:block;color:var(--ink);font-size:18px;margin-bottom:4px}
 .kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:16px}
@@ -53,59 +56,60 @@ h2{font-size:18px;margin:18px 0 8px}
 .bars{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px 14px}
 .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:9px 0;border-bottom:1px solid var(--line);background:none;border-left:0;border-right:0;border-top:0;width:100%;text-align:left;font:inherit;color:var(--ink);cursor:pointer}
 .row:last-child{border-bottom:0}
-.row .n{font-family:"Space Grotesk",sans-serif;font-weight:700;white-space:nowrap}
+.row .n{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
 .row .t{grid-column:1/-1;height:8px;background:var(--line);border-radius:4px;overflow:hidden}
 .row .t i{display:block;height:100%;background:var(--bar);border-radius:4px}
 select{width:100%;font-size:16px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:44px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:12px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);font:600 16px Inter,sans-serif;cursor:pointer}
-.btn.ghost{background:transparent;color:var(--ink)}
-.btn.warn{background:transparent;color:var(--acc);border-color:var(--acc)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--gold);background:var(--gold);color:#0B1626;font:600 16px "Be Vietnam Pro",sans-serif;cursor:pointer}
+.btn.ghost{background:var(--card);color:var(--ink);border-color:var(--line)}
+.btn.warn{background:transparent;color:var(--redt);border-color:var(--red)}
 .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .note{font-size:14px;color:var(--mut)}
-.sheet{position:fixed;inset:0;z-index:10;background:rgba(6,34,46,.55);display:none;align-items:flex-end;justify-content:center}
+.sheet{position:fixed;inset:0;z-index:10;background:rgba(3,8,15,.7);display:none;align-items:flex-end;justify-content:center}
 .sheet.on{display:flex}
 .panel{background:var(--bg);width:100%;max-width:760px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:16px 16px calc(24px + env(safe-area-inset-bottom))}
-.panel h3{font-family:"Space Grotesk",sans-serif;font-size:26px;line-height:1.1;margin:4px 0 2px}
+.panel h3{font-family:"Playfair Display",Georgia,serif;font-size:26px;line-height:1.1;margin:4px 0 2px}
 dl{margin:12px 0 0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px 14px}
 dl div{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr);gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
 dl div:last-child{border-bottom:0}
 dt{color:var(--mut);font-size:14px}dd{margin:0;overflow-wrap:anywhere}
 .top{display:flex;justify-content:space-between;gap:8px;align-items:center}
-.badge{display:inline-block;background:var(--acc);color:#fff;font-size:12px;border-radius:6px;padding:1px 8px;margin-left:6px;vertical-align:2px}
-textarea{width:100%;min-height:84px;font:16px/1.45 Inter,-apple-system,sans-serif;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);margin-top:10px;resize:vertical}
+.badge{display:inline-block;background:var(--red);color:#fff;font-weight:700;font-size:12px;border-radius:6px;padding:1px 8px;margin-left:6px;vertical-align:2px}
+textarea{width:100%;min-height:84px;font:16px/1.45 "Be Vietnam Pro",-apple-system,sans-serif;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);margin-top:10px;resize:vertical}
 .photo{display:block;margin:12px auto 8px;width:auto;height:auto;max-width:min(100%,240px);max-height:45vh;object-fit:contain;background:#fff;cursor:zoom-in;border-radius:12px;border:3px solid var(--card);box-shadow:0 2px 10px rgba(6,34,46,.25)}
 .res.ph{display:grid;grid-template-columns:52px minmax(0,1fr);gap:0 12px;align-items:start}
 .res.ph>*:not(img){grid-column:2}
 .res.ph img{grid-column:1;grid-row:1/span 20;align-self:start;width:52px;height:69px;object-fit:fill;border-radius:8px}
-.rec{border:2px solid var(--acc)}.rec h4{margin:0 0 6px;color:var(--acc);font-size:16px}.rec div{padding:6px 0;border-top:1px solid var(--line)}.rec div:first-of-type{border-top:0}
+.rec{border:1px solid var(--red);background:#2A1512}.rec h4{margin:0 0 6px;color:var(--redt);letter-spacing:.03em;font-size:16px}.rec div{padding:6px 0;border-top:1px solid var(--line)}.rec div:first-of-type{border-top:0}
 .res .badge{display:inline-block;color:#fff;font-size:12px}.res .badge.k{color:var(--bg)}
 .photo.fix{width:min(100%,240px);height:auto;max-height:none;aspect-ratio:3/4;object-fit:fill}
 .zoom img.fix{width:auto;height:min(88vh,133vw);max-width:none;aspect-ratio:3/4;object-fit:fill}
 .zoom{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;padding:env(safe-area-inset-top) 10px env(safe-area-inset-bottom)}.zoom img{max-width:100%;max-height:100%;object-fit:contain}
-.fam{margin-top:14px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px 12px}.fam summary{font:700 17px Inter,sans-serif;min-height:48px;display:flex;align-items:center;cursor:pointer;list-style:none}.fam summary::-webkit-details-marker{display:none}.fam summary::after{content:"▾";margin-left:auto;font-size:18px;transition:transform .15s}.fam[open] summary::after{transform:rotate(180deg)}.fam .res{background:var(--bg)}
+.fam{margin-top:14px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px 12px}.fam summary{font:700 17px "Be Vietnam Pro",sans-serif;min-height:48px;display:flex;align-items:center;cursor:pointer;list-style:none}.fam summary::-webkit-details-marker{display:none}.fam summary::after{content:"▾";margin-left:auto;font-size:18px;transition:transform .15s}.fam[open] summary::after{transform:rotate(180deg)}.fam .res{background:var(--bg)}
+.updbar{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#2B2412;border:1px solid var(--gold);border-radius:14px;padding:10px 12px;margin:0 0 12px;font-size:14px}
 .badge.k{background:var(--ink);color:var(--bg)}
 .nav button{padding:0 8px}
-.toast button{margin-left:10px;border:0;border-radius:8px;background:var(--acc);color:#fff;font:600 14px Inter,sans-serif;padding:6px 10px}
-.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:92vw;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;display:none;z-index:20}
+.toast button{margin-left:10px;border:0;border-radius:8px;background:var(--gold);color:#0B1626;font:600 14px "Be Vietnam Pro",sans-serif;padding:6px 10px}
+.toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));z-index:30;transform:translateX(-50%);max-width:92vw;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;display:none;z-index:20}
 @media(max-width:420px){dl div{grid-template-columns:1fr;gap:0}}
 @media(prefers-reduced-motion:no-preference){.panel{animation:up .18s ease-out}@keyframes up{from{transform:translateY(30px);opacity:.6}}}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>Tra cứu cư trú</h1>
-  <p class="sub">Dữ liệu chỉ được đọc và lưu trên chính điện thoại này, không gửi đi đâu.</p>
+  <div class="brand"><svg viewBox="0 0 170 170" aria-hidden="true"><rect x="6" y="6" width="158" height="158" rx="40" fill="#12213A" stroke="#C9A961" stroke-opacity=".5" stroke-width="2"/><rect x="28" y="50" width="114" height="74" rx="12" fill="none" stroke="#F4EFE6" stroke-width="8"/><circle cx="57" cy="80" r="8" fill="#F4EFE6"/><path d="M45 104 C48 92 66 92 69 104" fill="#F4EFE6"/><rect x="84" y="66" width="24" height="18" rx="4" fill="#C9A961"/><path d="M84 100 H128 M84 111 H116" stroke="#F4EFE6" stroke-opacity=".6" stroke-width="6" stroke-linecap="round"/></svg><div><h1>Tra cứu cư trú</h1><p class="sub">Khu phố 9 · dữ liệu chỉ lưu trên máy này</p></div></div>
+  <div id="upd"></div>
   <div class="seg" id="seg">
     <button data-s="tt" class="on">Thường trú</button>
     <button data-s="tm">Tạm trú</button>
     <button data-s="no">Nơi ở HT</button>
   </div>
   <div class="nav" id="nav">
-    <button data-v="search" class="on">Tra cứu</button>
-    <button data-v="stats">Thống kê</button>
-    <button data-v="notes">Ghi chú</button>
-    <button data-v="data">Dữ liệu</button>
+    <button data-v="search" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>Tra cứu</button>
+    <button data-v="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Thống kê</button>
+    <button data-v="notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>Ghi chú</button>
+    <button data-v="data"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>Dữ liệu</button>
   </div>
   <main id="view"></main>
 </div>
@@ -581,7 +585,7 @@ function age(s){
 let idb = null;
 function openDb(){ return new Promise(res => { try { const r = indexedDB.open("tracuu2", 1); r.onupgradeneeded = () => { r.result.createObjectStore("kho"); r.result.createObjectStore("img"); }; r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch(e) { res(null); } }); }
 function dbGet(k, store = "kho"){ return new Promise(res => { try { const q = idb.transaction(store).objectStore(store).get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); } catch(e) { res(null); } }); }
-function dbPut(k, v, store = "kho"){ return new Promise(res => { try { const t = idb.transaction(store, "readwrite"); v === null ? t.objectStore(store).delete(k) : t.objectStore(store).put(v, k); t.oncomplete = () => res(true); t.onerror = () => res(false); } catch(e) { res(false); } }); }
+function dbPut(k, v, store = "kho"){ if (k === "notes" && store === "kho") { try { localStorage.setItem("kd-nat", Date.now()); } catch(e) {} } return new Promise(res => { try { const t = idb.transaction(store, "readwrite"); v === null ? t.objectStore(store).delete(k) : t.objectStore(store).put(v, k); t.oncomplete = () => res(true); t.onerror = () => res(false); } catch(e) { res(false); } }); }
 function imgClear(sec){ return new Promise(res => { try { const t = idb.transaction("img", "readwrite"); t.objectStore("img").delete(IDBKeyRange.bound(sec + "|", sec + "|\uffff")); t.oncomplete = () => res(true); t.onerror = () => res(false); } catch(e) { res(false); } }); }
 // bản cũ lưu ảnh chung với dữ liệu nên rất nặng: chỉ lấy ghi chú rồi xoá kho cũ
 function migrateOld(){ return new Promise(res => { try { const r = indexedDB.open("tracuu-cutru", 1); let fresh = false;
@@ -756,11 +760,13 @@ function renderNotes(d){
   const all = Object.entries(st.notes).filter(([k, v]) => v.sec === st.sec);
   const pend = all.filter(([k, v]) => v.note);
   const tabs = `<div class="seg" style="grid-template-columns:1fr 1fr;margin-bottom:12px"><button data-nt="pend" class="${st.noteTab === "pend" ? "on" : ""}">Chưa xử lý (${pend.length})</button><button data-nt="flag" class="${st.noteTab === "flag" ? "on" : ""}">TA/TS · DQL</button></div>`;
-  if (st.noteTab === "flag") { renderFlag(tabs); return; }
+  const nAll = Object.keys(st.notes).length, nAt = (() => { try { return +localStorage.getItem("kd-nat") || 0; } catch(e) { return 0; } })();
+  const remind = nAll && nAt > lastBk() ? `<div class="updbar"><span>Có ghi chú chưa sao lưu.</span><button class="btn" data-bk="1">Sao lưu</button></div>` : "";
+  if (st.noteTab === "flag") { renderFlag(remind + tabs); return; }
   const item = ([k, v]) => { const i = d.keyIdx.get(k.slice(st.sec.length + 1));
     const body = `<b>${esc(v.name || "(không tên)")}${v.flag ? '<span class="badge">TA/TS</span>' : ""}</b><span>${esc([v.ns, v.id].filter(Boolean).join(" · "))}</span><span>${esc(v.note)}</span><span class="note">${esc(v.noteAt || "")}</span>`;
     return i !== undefined ? `<button class="res" data-i="${i}">${body}</button>` : `<div class="res">${body}<span class="note">Không còn trong file hiện tại.</span><div class="btns"><button class="btn warn" data-ndel="${esc(k)}">Xoá mục này</button></div></div>`; };
-  $("view").innerHTML = tabs + (pend.length ? `<div class="btns" style="margin:0 0 10px"><button class="btn ghost" id="cpl">Sao chép danh sách</button></div>` + pend.sort((a, b) => String(b[1].noteAt || "").localeCompare(String(a[1].noteAt || ""))).map(item).join("") : `<div class="empty"><strong>Chưa có ghi chú nào</strong>Mở một người trong Tra cứu để thêm ghi chú.</div>`);
+  $("view").innerHTML = remind + tabs + (pend.length ? `<div class="btns" style="margin:0 0 10px"><button class="btn ghost" id="cpl">Sao chép danh sách</button></div>` + pend.sort((a, b) => String(b[1].noteAt || "").localeCompare(String(a[1].noteAt || ""))).map(item).join("") : `<div class="empty"><strong>Chưa có ghi chú nào</strong>Mở một người trong Tra cứu để thêm ghi chú.</div>`);
   const c = $("cpl"); if (c) c.onclick = async () => { try { await navigator.clipboard.writeText(pend.map(([k, v]) => [v.name, v.ns, v.id, v.note].filter(Boolean).join(" - ")).join("\n")); toast("Đã sao chép"); } catch(e) { toast("Không sao chép được"); } };
 }
 
@@ -850,7 +856,7 @@ function renderData(d){
   const photoCard = `<div class="card"><strong>Ảnh từ file khác</strong><p class="note">Dùng khi file dữ liệu có ảnh mờ/nhỏ (ví dụ file đã qua macro gộp). Chọn file Excel còn giữ ảnh gốc rõ nét: app ghép ảnh vào đúng người theo số định danh (hoặc họ tên + ngày sinh), cho cả 3 phần. Ảnh ở đây được ưu tiên hơn ảnh trong file dữ liệu.${np ? `<br><strong>Đang có ${np.toLocaleString("vi-VN")} ảnh bổ sung.</strong>` : ""}</p><div class="btns"><label class="btn">Chọn file ảnh<input type="file" accept=".xlsx" data-f="photos" hidden></label>${np ? '<button class="btn warn" data-delph="1">Xoá ảnh bổ sung</button>' : ""}</div></div>`;
   const rm = st.recMap && st.recMap.total ? st.recMap : null;
   const recCard = `<div class="card"><strong>File tiền án / tiền sự</strong><p class="note">File riêng chứa thông tin tiền án, tiền sự. App chỉ lấy 3 cột: <strong>diện đối tượng, tiền án, tiền sự</strong> (cột nào trống thì không hiện). App ghép vào đúng người theo <strong>số CCCD</strong>; dòng nào không có CCCD thì theo <strong>họ tên + địa chỉ thường trú</strong>. Thông tin hiện trong khối đỏ của từng người, áp dụng cho cả 3 phần, giữ nguyên khi thay file dữ liệu.${rm ? `<br><strong>${esc(rm.file)}</strong> · ${rm.total.toLocaleString("vi-VN")} dòng · ghép được ${(rm.ok || 0).toLocaleString("vi-VN")} · nạp lúc ${esc(rm.at)}` : ""}</p><div class="btns"><label class="btn">${rm ? "Thay file TA/TS" : "Chọn file TA/TS"}<input type="file" accept=".xlsx" data-f="rec" hidden></label>${rm ? '<button class="btn warn" data-delrec="1">Xoá file TA/TS</button>' : ""}</div>${rm && rm.unmatched.length ? `<details class="fam"><summary>${rm.unmatched.length.toLocaleString("vi-VN")} dòng chưa ghép được</summary><p class="note">Không tìm thấy người có cùng CCCD (hoặc cùng họ tên + địa chỉ thường trú) trong dữ liệu đang nạp.</p>${rm.unmatched.map(x => `<div class="note" style="padding:6px 0;border-top:1px solid var(--line)">${esc(x)}</div>`).join("")}</details>` : ""}</div>`;
-  $("view").innerHTML = `<div class="card"><strong>Nạp cả file một lần</strong><p class="note">Chọn file Excel có nhiều sheet. App tự lấy sheet có tên chứa "Thường trú", "Tạm trú", "Nơi ở hiện tại" cho từng phần; các sheet khác (ví dụ "Tài khoản") bị bỏ qua.</p><div class="btns"><label class="btn">Chọn file Excel<input type="file" accept=".xlsx" data-f="all" hidden></label></div></div>` + SECS.map(box).join("") + recCard + photoCard + `<div class="card"><strong>Lưu ý bảo mật</strong><p class="note">File được đọc ngay trên điện thoại và lưu trong bộ nhớ của trình duyệt trên máy này. Ứng dụng không gửi dữ liệu đi đâu. Nên đặt mã khoá cho iPhone và bấm "Xoá khỏi máy" khi không còn cần dùng. Thay file mới sẽ ghi đè dữ liệu cũ. Hỗ trợ .xlsx (đọc mọi sheet có cột "Họ Tên", tự gộp các sheet cùng tiêu đề) và .csv.</p><p class="note">Phiên bản 23</p><p class="note">Ghi chú và đánh dấu tiền án/tiền sự lưu riêng trên máy, giữ nguyên khi thay file Excel (khớp theo số định danh, nếu không có thì theo họ tên + ngày sinh).</p><div class="btns"><button class="btn warn" data-delnotes="1">Xoá toàn bộ ghi chú</button></div></div>`;
+  $("view").innerHTML = `<div class="card"><strong>Nạp cả file một lần</strong><p class="note">Chọn file Excel có nhiều sheet. App tự lấy sheet có tên chứa "Thường trú", "Tạm trú", "Nơi ở hiện tại" cho từng phần; các sheet khác (ví dụ "Tài khoản") bị bỏ qua.</p><div class="btns"><label class="btn">Chọn file Excel<input type="file" accept=".xlsx" data-f="all" hidden></label></div></div>` + SECS.map(box).join("") + recCard + photoCard + `<div class="card"><strong>Sao lưu ghi chú</strong><p class="note">Ghi chú và thông tin TA/TS bổ sung chỉ nằm trong app trên máy này: xoá app hoặc xoá dữ liệu trình duyệt là mất. Thỉnh thoảng bấm "Tạo file sao lưu" và lưu file vào app Tệp; khi cài lại app, bấm "Khôi phục" để lấy lại.${lastBk() ? "<br>Lần sao lưu gần nhất: " + esc(new Date(lastBk()).toLocaleString("vi-VN")) : "<br><strong>Chưa sao lưu lần nào.</strong>"}</p><div class="btns"><button class="btn" data-bk="1">Tạo file sao lưu</button><label class="btn ghost">Khôi phục<input type="file" accept=".json,application/json" data-f="backup" hidden></label></div></div><div class="card"><strong>Lưu ý bảo mật</strong><p class="note">File được đọc ngay trên điện thoại và lưu trong bộ nhớ của trình duyệt trên máy này. Ứng dụng không gửi dữ liệu đi đâu. Nên đặt mã khoá cho iPhone và bấm "Xoá khỏi máy" khi không còn cần dùng. Thay file mới sẽ ghi đè dữ liệu cũ. Hỗ trợ .xlsx (đọc mọi sheet có cột "Họ Tên", tự gộp các sheet cùng tiêu đề) và .csv.</p><p class="note">Phiên bản ${APP_V} · <a href="#" data-hupd="1">Buộc cập nhật lại app</a></p><p class="note">Ghi chú và đánh dấu tiền án/tiền sự lưu riêng trên máy, giữ nguyên khi thay file Excel (khớp theo số định danh, nếu không có thì theo họ tên + ngày sinh).</p><div class="btns"><button class="btn warn" data-delnotes="1">Xoá toàn bộ ghi chú</button></div></div>`;
 }
 async function loadRec(file){
   toast("Đang đọc file tiền án/tiền sự…");
@@ -952,9 +958,11 @@ async function load(sec, file){
 $("seg").onclick = e => { const b = e.target.closest("button"); if (!b) return; st.sec = b.dataset.s; st.filter = null; st.statCol = null; $("view").innerHTML = ""; render(); };
 $("nav").onclick = e => { const b = e.target.closest("button"); if (!b) return; st.view = b.dataset.v; $("view").innerHTML = ""; render(); };
 document.addEventListener("click", async e => {
-  const t = e.target.closest("[data-i],[data-go],[data-sample],[data-del],[data-fc],[data-nt],[data-ndel],[data-delnotes],[data-delph],[data-delrec]");
+  const t = e.target.closest("[data-i],[data-go],[data-sample],[data-del],[data-fc],[data-nt],[data-ndel],[data-delnotes],[data-delph],[data-delrec],[data-bk],[data-hupd]");
   if (!t) { if (e.target.id === "sheet") $("sheet").classList.remove("on"); return; }
   if (t.dataset.nt) { st.noteTab = t.dataset.nt; render(); return; }
+  if (t.dataset.bk) { exportBackup(); return; }
+  if (t.dataset.hupd) { e.preventDefault(); hardUpdate(); return; }
   if (t.dataset.delrec) { st.recMap = null; await dbPut("recmap", null); render(); toast("Đã xoá file TA/TS"); return; }
   if (t.dataset.delph) { for (const k in st.photoMap) await dbPut(k, null, "img"); st.photoMap = {}; await dbPut("photomap", {}); for (const u of urlCache.values()) URL.revokeObjectURL(u); urlCache.clear(); render(); toast("Đã xoá ảnh bổ sung"); return; }
   if (t.dataset.ndel) { delete st.notes[t.dataset.ndel]; dbPut("notes", st.notes); render(); toast("Đã xoá"); return; }
@@ -966,10 +974,72 @@ document.addEventListener("click", async e => {
   else if (t.dataset.del) { st.db[t.dataset.del] = null; await dbPut(t.dataset.del, null); await imgClear(t.dataset.del); render(); toast("Đã xoá dữ liệu " + SECT[t.dataset.del].toLowerCase()); }
   else if (t.dataset.fc !== undefined) { const d = cur(); st.filter = {col:+t.dataset.fc, val:t.dataset.fv, label:d.headers[+t.dataset.fc]}; st.q = ""; st.view = "search"; $("view").innerHTML = ""; render(); }
 });
-document.addEventListener("change", e => { if (e.target.dataset && e.target.dataset.f === "rec" && e.target.files[0]) { loadRec(e.target.files[0]); return; } if (e.target.dataset && e.target.dataset.f === "photos" && e.target.files[0]) { loadPhotos(e.target.files[0]); return; } if (e.target.dataset && e.target.dataset.f && e.target.files[0]) load(e.target.dataset.f, e.target.files[0]); });
+document.addEventListener("change", e => { if (e.target.dataset && e.target.dataset.f === "backup" && e.target.files[0]) { importBackup(e.target.files[0]); e.target.value = ""; return; } if (e.target.dataset && e.target.dataset.f === "rec" && e.target.files[0]) { loadRec(e.target.files[0]); return; } if (e.target.dataset && e.target.dataset.f === "photos" && e.target.files[0]) { loadPhotos(e.target.files[0]); return; } if (e.target.dataset && e.target.dataset.f && e.target.files[0]) load(e.target.dataset.f, e.target.files[0]); });
 document.addEventListener("keydown", e => { if (e.key === "Escape") $("sheet").classList.remove("on"); });
 
-if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+/* ---------- cập nhật app: luôn kiểm tra bản mới khi mở, có nút cập nhật ngay ---------- */
+const APP_V = 24;
+async function hardUpdate(){
+  toast("Đang cập nhật…");
+  try { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch(e) {}
+  try { const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r => r.unregister())); } catch(e) {}
+  location.replace(location.pathname + "?v=" + Date.now());
+}
+async function checkUpdate(){
+  try {
+    const r = await fetch("version.json?t=" + Date.now(), {cache: "no-store"}); if (!r.ok) return;
+    const j = await r.json();
+    if (+j.v > APP_V) $("upd").innerHTML = `<div class="updbar"><span>Có phiên bản mới (${+j.v}).</span><button class="btn" id="updb">Cập nhật ngay</button></div>`, $("updb").onclick = hardUpdate;
+  } catch(e) {}
+}
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  navigator.serviceWorker.register("sw.js", {updateViaCache: "none"}).then(reg => {
+    const up = () => { reg.update().catch(() => {}); checkUpdate(); };
+    up(); document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") up(); });
+  }).catch(() => {});
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (reloaded) return; reloaded = true; if (!document.querySelector(".sheet.on")) location.reload(); });
+} else checkUpdate();
+if (location.search.includes("v=")) history.replaceState(null, "", location.pathname);
+
+/* ---------- sao lưu / khôi phục ghi chú (có thể đặt mật khẩu) ---------- */
+const b64e = u => { let s = ""; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); };
+const b64d = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function bkKey(pw, salt){ const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveKey"]); return crypto.subtle.deriveKey({name: "PBKDF2", salt, iterations: 150000, hash: "SHA-256"}, k, {name: "AES-GCM", length: 256}, false, ["encrypt", "decrypt"]); }
+function askText(title, note, ph, type){
+  return new Promise(res => {
+    const z = document.createElement("div"); z.className = "sheet on"; z.style.zIndex = 26;
+    z.innerHTML = `<div class="panel"><h3 style="font-size:22px">${esc(title)}</h3><p class="note">${esc(note)}</p><input id="atx" type="${type || "password"}" autocomplete="off" placeholder="${esc(ph)}" style="width:100%;font-size:18px;padding:14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)"><div class="btns"><button class="btn" id="ato">Tiếp tục</button><button class="btn ghost" id="atc">Huỷ</button></div></div>`;
+    document.body.appendChild(z); const i = z.querySelector("#atx"); setTimeout(() => i.focus(), 50);
+    const done = v => { z.remove(); res(v); };
+    z.querySelector("#ato").onclick = () => done(i.value); z.querySelector("#atc").onclick = () => done(null);
+  });
+}
+async function exportBackup(){
+  const n = Object.keys(st.notes).length; if (!n) { toast("Chưa có ghi chú nào để sao lưu"); return; }
+  const pw = await askText("Đặt mật khẩu cho file sao lưu", "Nên đặt vì ghi chú có thông tin nhạy cảm. Để trống nếu không cần. Nhớ mật khẩu này để khôi phục.", "Mật khẩu (có thể để trống)");
+  if (pw === null) return;
+  let payload = {app: "tracuu-backup", v: 1, at: new Date().toISOString(), notes: st.notes, place: (st.f || {}).place};
+  if (pw) { const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12)), key = await bkKey(pw, salt);
+    const ct = new Uint8Array(await crypto.subtle.encrypt({name: "AES-GCM", iv}, key, new TextEncoder().encode(JSON.stringify(payload))));
+    payload = {app: "tracuu-backup", v: 1, enc: true, salt: b64e(salt), iv: b64e(iv), data: b64e(ct)}; }
+  const d = new Date(), name = `ghichu-tracuu-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}.json`;
+  const file = new File([JSON.stringify(payload)], name, {type: "application/json"});
+  try { if (navigator.canShare && navigator.canShare({files: [file]})) { await navigator.share({files: [file], title: name}); markBackup(); return; } } catch(e) { if (e && e.name === "AbortError") return; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); markBackup();
+}
+function markBackup(){ try { localStorage.setItem("kd-bk", Date.now()); } catch(e) {} toast("Đã tạo file sao lưu " + Object.keys(st.notes).length + " mục"); render(); }
+async function importBackup(file){
+  try {
+    let j = JSON.parse(await file.text());
+    if (j.app !== "tracuu-backup") throw new Error("Không phải file sao lưu của app");
+    if (j.enc) { for (let wrong = false;;) { const pw = await askText("File sao lưu có mật khẩu", wrong ? "Sai mật khẩu, thử lại." : file.name, "Mật khẩu"); if (pw === null) return;
+      try { const key = await bkKey(pw, b64d(j.salt)); j = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name: "AES-GCM", iv: b64d(j.iv)}, key, b64d(j.data)))); break; } catch(e) { wrong = true; } } }
+    let add = 0; for (const k in j.notes || {}) { if (!st.notes[k]) { st.notes[k] = j.notes[k]; add++; } else { const c = st.notes[k], b = j.notes[k]; st.notes[k] = {...b, ...Object.fromEntries(Object.entries(c).filter(([, v]) => v !== undefined && v !== ""))}; } }
+    await dbPut("notes", st.notes); try { localStorage.setItem("kd-bk", Date.now()); } catch(e) {} render(); toast(`Đã khôi phục · thêm ${add} mục, các mục đang có được giữ nguyên`);
+  } catch(e) { toast("Lỗi: " + e.message); }
+}
+const lastBk = () => { try { return +localStorage.getItem("kd-bk") || 0; } catch(e) { return 0; } };
 try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch(e) {}
 (async () => {
   $("view").innerHTML = '<div class="empty"><strong>Đang mở dữ liệu…</strong>Vui lòng chờ vài giây.</div>';

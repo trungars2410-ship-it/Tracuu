@@ -4,11 +4,20 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#dff1f7",
-  "theme_color": "#06222e",
+  "background_color": "#0B1626",
+  "theme_color": "#0B1626",
   "lang": "vi",
   "icons": [
-    {"src": "icon-180.png", "sizes": "180x180", "type": "image/png"},
-    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+    {
+      "src": "icon-180.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
   ]
 }
