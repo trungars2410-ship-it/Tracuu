@@ -565,8 +565,9 @@ function recFile(d, r){
   const hit = m.byName[nm].filter(x => addrMatch(a, x.addr)).map(x => x.e);
   return hit.length ? clean(hit) : null;
 }
-const recExcel = (d, r) => recBase(d, r) || !!recFile(d, r);
-const dqlExcel = (d, r) => ["dql","ndql","nddql"].some(k => d.c[k] > -1 && mean(r[d.c[k]]));
+const recExcel = (d, r) => recBase(d, r) || !!(recFile(d, r) || []).some(e => e.some(([h]) => recKind(h) > 0));
+const dqlData = (d, r) => ["dql","ndql","nddql"].some(k => d.c[k] > -1 && mean(r[d.c[k]]));
+const dqlExcel = (d, r) => dqlData(d, r) || !!(recFile(d, r) || []).some(e => e.some(([h]) => recKind(h) === 0));
 const hasRec = (d, r) => recExcel(d, r) || !!(st.notes[nkey(d, r)] || {}).flag;
 const photo = (d, r) => { const pk = "p|" + pkey(d, r); if (st.photoMap && st.photoMap[pk]) return pk; const p = r.find(x => String(x).startsWith(IMG)); return p && d.imgs[p.slice(IMG.length)] ? d.sec + "|" + p.slice(IMG.length) : null; };
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
@@ -717,7 +718,7 @@ function openPerson(i, keep){
   if (recExcel(d, r) || dqlExcel(d, r)) {
     const line2 = (t, n, c) => (mean(n) || mean(c)) ? `<div><strong>${t}${mean(n) ? ": " + esc(n) : ""}</strong>${mean(c) ? "<br>" + esc(c) : ""}</div>` : "";
     const rf = recFile(d, r);
-    rb = `<div class="card rec" style="margin-top:12px"><h4>Tiền án / tiền sự / diện quản lý</h4>${rf ? rf.map(e => `<div>${e.map(([h, v]) => `<strong>${esc(h)}:</strong> ${esc(v)}`).join("<br>")}</div>`).join("") : ""}${line2("Tiền án", g("sta"), g("nta"))}${line2("Tiền sự", g("sts"), g("nts"))}${dqlExcel(d, r) ? `<div><strong>Diện quản lý${mean(g("dql")) ? ": " + esc(g("dql")) : ""}</strong>${mean(g("ndql")) ? "<br>Ngày đưa vào: " + esc(g("ndql")) : ""}${mean(g("nddql")) ? "<br>" + esc(g("nddql")) : ""}</div>` : ""}</div>`;
+    rb = `<div class="card rec" style="margin-top:12px"><h4>Tiền án / tiền sự / diện quản lý</h4>${rf ? rf.map(e => `<div>${e.map(([h, v]) => `<strong>${esc(h)}:</strong> ${esc(v)}`).join("<br>")}</div>`).join("") : ""}${line2("Tiền án", g("sta"), g("nta"))}${line2("Tiền sự", g("sts"), g("nts"))}${dqlData(d, r) ? `<div><strong>Diện quản lý${mean(g("dql")) ? ": " + esc(g("dql")) : ""}</strong>${mean(g("ndql")) ? "<br>Ngày đưa vào: " + esc(g("ndql")) : ""}${mean(g("nddql")) ? "<br>" + esc(g("nddql")) : ""}</div>` : ""}</div>`;
   }
   let fam = "";
   if (d.c.hs > -1 && r[d.c.hs]) {
@@ -810,7 +811,7 @@ function drawFlag(){
   const rows = flagRows(), fl = $("flist");
   const txt = x => { const {d, r} = x, g = k => d.c[k] > -1 && mean(r[d.c[k]]) ? r[d.c[k]] : ""; const nr = st.notes[x.sec + "|" + pkey(d, r)] || {};
     const rf = recFile(d, r);
-    return [rf && rf.map(e => e.map(([h, v]) => h + ": " + v).join("; ")).join(" | "), g("nta") && "TA: " + g("nta"), g("nts") && "TS: " + g("nts"), x.dq && ("DQL" + (g("dql") ? ": " + g("dql") : "")), nr.flagText && "Bổ sung: " + nr.flagText].filter(Boolean).join(" · "); };
+    return [rf && rf.map(e => e.map(([h, v]) => h + ": " + v).join("; ")).join(" | "), g("nta") && "TA: " + g("nta"), g("nts") && "TS: " + g("nts"), dqlData(d, r) && ("DQL" + (g("dql") ? ": " + g("dql") : "")), nr.flagText && "Bổ sung: " + nr.flagText].filter(Boolean).join(" · "); };
   fl.innerHTML = `<p class="note"><strong>${rows.length.toLocaleString("vi-VN")}</strong> người phù hợp${st.f.place ? ` · nơi ở hiện tại có "${esc(st.f.place)}"` : ""}</p>` +
     (rows.length ? `<div class="btns" style="margin:0 0 10px"><button class="btn ghost" id="cpl">Sao chép danh sách</button></div>` : "") +
     rows.map(x => { const {d, r} = x, ph = photo(d, r); return `<button class="res${ph ? " ph" : ""}" data-i="${x.i}" data-sec="${x.sec}">${ph ? imgTag(ph) : ""}<b>${esc(d.c.ten > -1 ? r[d.c.ten] : "")}${x.ta ? '<span class="badge">TA/TS</span>' : ""}${x.dq ? '<span class="badge">DQL</span>' : ""}</b><span>${esc([d.c.ns > -1 ? r[d.c.ns] : "", d.c.id > -1 ? r[d.c.id] : ""].filter(Boolean).join(" · "))}</span><span>Nơi ở: ${esc(noiO(d, r) || "(trống)")}</span><span class="note">${esc(x.secs.join(", "))}${d.c.tt > -1 && r[d.c.tt] ? " · " + esc(r[d.c.tt]) : ""}</span><span>${esc(txt(x))}</span></button>`; }).join("") +
@@ -821,13 +822,13 @@ function renderStats(d){
   const v = $("view"), n = d.rows.length;
   const hs = d.c.hs > -1 ? new Set(d.rows.map(r => r[d.c.hs]).filter(Boolean)).size : null;
   const cnt = (col) => { const m = new Map(); d.rows.forEach(r => { const k = r[col] || ""; m.set(k, (m.get(k) || 0) + 1); }); return [...m].sort((a, b) => b[1] - a[1]); };
-  let nam = 0, nu = 0; if (d.c.gt > -1) d.rows.forEach(r => { const g = norm(r[d.c.gt]); if (g === "nam") nam++; else if (g === "nu") nu++; });
+  let nam = 0, nu = 0; if (d.c.gt > -1) d.rows.forEach(r => { const g = norm(r[d.c.gt]); if (/(^| )nam$/.test(g)) nam++; else if (/(^| )nu$/.test(g)) nu++; });
   const groups = [["Dưới 6 tuổi",0,5],["6–14 tuổi",6,14],["15–17 tuổi",15,17],["18–35 tuổi",18,35],["36–59 tuổi",36,59],["Từ 60 tuổi",60,200]];
   const ag = groups.map(() => 0); let noAge = 0;
   if (d.c.ns > -1) d.rows.forEach(r => { const a = age(r[d.c.ns]); if (a === null) noAge++; else groups.forEach((g, k) => { if (a >= g[1] && a <= g[2]) ag[k]++; }); });
   const under18 = ag[0] + ag[1] + ag[2];
   if (st.statCol === null || st.statCol >= d.headers.length) st.statCol = d.c.tt > -1 ? d.c.tt : d.c.gt > -1 ? d.c.gt : 0;
-  const bars = (arr, total, colForFilter) => `<div class="bars">${arr.map(([k, c]) => `<button class="row" ${colForFilter !== undefined ? `data-fc="${colForFilter}" data-fv="${esc(k)}"` : "disabled"}><span>${esc(k || "(trống)")}</span><span class="n">${c.toLocaleString("vi-VN")} <small class="note">${(c / total * 100).toFixed(1)}%</small></span><span class="t"><i style="width:${(c / (arr[0] ? arr[0][1] : 1) * 100).toFixed(1)}%"></i></span></button>`).join("")}</div>`;
+  const bars = (arr, total, colForFilter) => `<div class="bars">${arr.map(([k, c]) => `<button class="row" ${colForFilter !== undefined ? `data-fc="${colForFilter}" data-fv="${esc(k)}"` : "disabled"}><span>${esc(k || "(trống)")}</span><span class="n">${c.toLocaleString("vi-VN")} <small class="note">${(c / total * 100).toFixed(1)}%</small></span><span class="t"><i style="width:${(c / (Math.max(1, ...arr.map(x => x[1]))) * 100).toFixed(1)}%"></i></span></button>`).join("")}</div>`;
   const top = cnt(st.statCol), shown = top.slice(0, 30), rest = top.slice(30).reduce((s, x) => s + x[1], 0);
   v.innerHTML = `<div class="kpis">
       <div class="kpi"><div class="num">${n.toLocaleString("vi-VN")}</div><small>Nhân khẩu</small></div>
@@ -978,7 +979,7 @@ document.addEventListener("change", e => { if (e.target.dataset && e.target.data
 document.addEventListener("keydown", e => { if (e.key === "Escape") $("sheet").classList.remove("on"); });
 
 /* ---------- cập nhật app: luôn kiểm tra bản mới khi mở, có nút cập nhật ngay ---------- */
-const APP_V = 24;
+const APP_V = 25;
 async function hardUpdate(){
   toast("Đang cập nhật…");
   try { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch(e) {}

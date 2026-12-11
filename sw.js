@@ -1,6 +1,6 @@
 // Tra cứu cư trú – service worker
 // Mỗi lần sửa app: tăng số phiên bản ở đây, trong version.json và APP_V trong index.html.
-const VER = "tracuu-v24";
+const VER = "tracuu-v25";
 const CORE = ["./", "./index.html", "./manifest.webmanifest", "./icon-180.png", "./icon-512.png"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(VER).then(c => c.addAll(CORE.map(u => new Request(u, {cache: "reload"})))).then(() => self.skipWaiting()));
