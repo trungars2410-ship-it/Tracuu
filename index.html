@@ -855,9 +855,20 @@ function renderData(d){
     ${x ? `<button class="btn warn" data-del="${sec}">Xoá khỏi máy</button>` : `<button class="btn ghost" data-sample="${sec}">Dùng dữ liệu mẫu</button>`}</div></div>`; };
   const np = Object.keys(st.photoMap || {}).length;
   const photoCard = `<div class="card"><strong>Ảnh từ file khác</strong><p class="note">Dùng khi file dữ liệu có ảnh mờ/nhỏ (ví dụ file đã qua macro gộp). Chọn file Excel còn giữ ảnh gốc rõ nét: app ghép ảnh vào đúng người theo số định danh (hoặc họ tên + ngày sinh), cho cả 3 phần. Ảnh ở đây được ưu tiên hơn ảnh trong file dữ liệu.${np ? `<br><strong>Đang có ${np.toLocaleString("vi-VN")} ảnh bổ sung.</strong>` : ""}</p><div class="btns"><label class="btn">Chọn file ảnh<input type="file" accept=".xlsx" data-f="photos" hidden></label>${np ? '<button class="btn warn" data-delph="1">Xoá ảnh bổ sung</button>' : ""}</div></div>`;
-  const rm = st.recMap && st.recMap.total ? st.recMap : null;
-  const recCard = `<div class="card"><strong>File tiền án / tiền sự</strong><p class="note">File riêng chứa thông tin tiền án, tiền sự. App chỉ lấy 3 cột: <strong>diện đối tượng, tiền án, tiền sự</strong> (cột nào trống thì không hiện). App ghép vào đúng người theo <strong>số CCCD</strong>; dòng nào không có CCCD thì theo <strong>họ tên + địa chỉ thường trú</strong>. Thông tin hiện trong khối đỏ của từng người, áp dụng cho cả 3 phần, giữ nguyên khi thay file dữ liệu.${rm ? `<br><strong>${esc(rm.file)}</strong> · ${rm.total.toLocaleString("vi-VN")} dòng · ghép được ${(rm.ok || 0).toLocaleString("vi-VN")} · nạp lúc ${esc(rm.at)}` : ""}</p><div class="btns"><label class="btn">${rm ? "Thay file TA/TS" : "Chọn file TA/TS"}<input type="file" accept=".xlsx" data-f="rec" hidden></label>${rm ? '<button class="btn warn" data-delrec="1">Xoá file TA/TS</button>' : ""}</div>${rm && rm.unmatched.length ? `<details class="fam"><summary>${rm.unmatched.length.toLocaleString("vi-VN")} dòng chưa ghép được</summary><p class="note">Không tìm thấy người có cùng CCCD (hoặc cùng họ tên + địa chỉ thường trú) trong dữ liệu đang nạp.</p>${rm.unmatched.map(x => `<div class="note" style="padding:6px 0;border-top:1px solid var(--line)">${esc(x)}</div>`).join("")}</details>` : ""}</div>`;
+  const rm = st.recMap && st.recMap.total ? st.recMap : null, rs = rm && rm.rows ? recStats(rm) : null;
+  if (rs) { rm.ok = rs.ok; rm.unmatched = rs.un; }
+  const recCard = `<div class="card"><strong>File tiền án / tiền sự</strong><p class="note">File riêng chứa thông tin tiền án, tiền sự. App chỉ lấy 3 cột: <strong>diện đối tượng, tiền án, tiền sự</strong> (cột nào trống thì không hiện). App ghép vào đúng người theo <strong>số CCCD</strong>; dòng nào không có CCCD thì theo <strong>họ tên + địa chỉ thường trú</strong>. Thông tin hiện trong khối đỏ của từng người, áp dụng cho cả 3 phần, giữ nguyên khi thay file dữ liệu.${rm ? `<br><strong>${esc(rm.file)}</strong> · đọc ${(rm.read || rm.total).toLocaleString("vi-VN")} người · ${rm.total.toLocaleString("vi-VN")} người có thông tin diện/TA/TS · ghép được ${(rm.ok || 0).toLocaleString("vi-VN")} · nạp lúc ${esc(rm.at)}` : ""}</p><div class="btns"><label class="btn">${rm ? "Thay file TA/TS" : "Chọn file TA/TS"}<input type="file" accept=".xlsx" data-f="rec" hidden></label>${rm ? '<button class="btn warn" data-delrec="1">Xoá file TA/TS</button>' : ""}</div>${rm && rm.cols ? `<p class="note">Cột đang lấy: ${esc(rm.cols.join(", ") || "(không có)")}</p>` : ""}${rs ? `<p class="note">Đang đối chiếu với: ${rs.info.length ? esc(rs.info.join(" · ")) : "chưa nạp dữ liệu cư trú"}</p>` : ""}${rm && rm.unmatched.length ? `<details class="fam"><summary>${(rs ? rs.nun : rm.unmatched.length).toLocaleString("vi-VN")} dòng chưa ghép được</summary><p class="note">Không tìm thấy người có cùng CCCD (hoặc cùng họ tên + địa chỉ thường trú) trong dữ liệu đang nạp.</p>${rm.unmatched.map(x => `<div class="note" style="padding:6px 0;border-top:1px solid var(--line)">${esc(x)}</div>`).join("")}</details>` : ""}</div>`;
   $("view").innerHTML = `<div class="card"><strong>Nạp cả file một lần</strong><p class="note">Chọn file Excel có nhiều sheet. App tự lấy sheet có tên chứa "Thường trú", "Tạm trú", "Nơi ở hiện tại" cho từng phần; các sheet khác (ví dụ "Tài khoản") bị bỏ qua.</p><div class="btns"><label class="btn">Chọn file Excel<input type="file" accept=".xlsx" data-f="all" hidden></label></div></div>` + SECS.map(box).join("") + recCard + photoCard + `<div class="card"><strong>Sao lưu ghi chú</strong><p class="note">Ghi chú và thông tin TA/TS bổ sung chỉ nằm trong app trên máy này: xoá app hoặc xoá dữ liệu trình duyệt là mất. Thỉnh thoảng bấm "Tạo file sao lưu" và lưu file vào app Tệp; khi cài lại app, bấm "Khôi phục" để lấy lại.${lastBk() ? "<br>Lần sao lưu gần nhất: " + esc(new Date(lastBk()).toLocaleString("vi-VN")) : "<br><strong>Chưa sao lưu lần nào.</strong>"}</p><div class="btns"><button class="btn" data-bk="1">Tạo file sao lưu</button><label class="btn ghost">Khôi phục<input type="file" accept=".json,application/json" data-f="backup" hidden></label></div></div><div class="card"><strong>Lưu ý bảo mật</strong><p class="note">File được đọc ngay trên điện thoại và lưu trong bộ nhớ của trình duyệt trên máy này. Ứng dụng không gửi dữ liệu đi đâu. Nên đặt mã khoá cho iPhone và bấm "Xoá khỏi máy" khi không còn cần dùng. Thay file mới sẽ ghi đè dữ liệu cũ. Hỗ trợ .xlsx (đọc mọi sheet có cột "Họ Tên", tự gộp các sheet cùng tiêu đề) và .csv.</p><p class="note">Phiên bản ${APP_V} · <a href="#" data-hupd="1">Buộc cập nhật lại app</a></p><p class="note">Ghi chú và đánh dấu tiền án/tiền sự lưu riêng trên máy, giữ nguyên khi thay file Excel (khớp theo số định danh, nếu không có thì theo họ tên + ngày sinh).</p><div class="btns"><button class="btn warn" data-delnotes="1">Xoá toàn bộ ghi chú</button></div></div>`;
+}
+// đối chiếu lại mỗi lần xem, theo dữ liệu cư trú ĐANG nạp (thay file dữ liệu thì số liệu tự cập nhật)
+function recStats(m){
+  const ids = new Set(), names = {}, info = [];
+  for (const k of SECS) { const d = st.db[k]; if (!d) continue; const ac = addrCol(d); let nid = 0;
+    d.rows.forEach(r => { if (d.c.id > -1) { const x = digits(r[d.c.id]); if (x.length >= 9) { ids.add(x); nid++; } } const nm = d.c.ten > -1 ? norm(r[d.c.ten]) : ""; if (nm && ac > -1) (names[nm] = names[nm] || []).push(addrN(r[ac])); });
+    info.push(`${SECT[k]}: ${d.rows.length.toLocaleString("vi-VN")} người, cột số định danh "${d.c.id > -1 ? d.headers[d.c.id] : "không thấy"}" (${nid.toLocaleString("vi-VN")} số)`); }
+  let ok = 0; const un = [];
+  for (const x of (m.rows || [])) { if ((x.idn.length >= 9 && ids.has(x.idn)) || (x.nm && (names[x.nm] || []).some(a => addrMatch(a, x.a)))) ok++; else if (un.length < 300) un.push(x.label); }
+  return {ok, un, info, nun: (m.rows || []).length - ok};
 }
 async function loadRec(file){
   toast("Đang đọc file tiền án/tiền sự…");
@@ -870,7 +881,10 @@ async function loadRec(file){
       let d; try { d = prep(build(pick, file.name), "r"); } catch (e) { continue; }
       const ac = addrCol(d), hn = d.headers.map(norm);
       const skip = new Set([d.c.id, d.c.ten, ac, hn.indexOf("stt"), d.c.img].filter(i => i > -1));
+      m.cols = [...new Set([...(m.cols || []), ...d.headers.filter(h => recKind(h) > -1)])];
       for (const r of d.rows) {
+        if (d.c.ten > -1 && isNameH(r[d.c.ten])) continue; // dòng tiêu đề lặp lại (vd: ho_ten, ddcn…)
+        if ((d.c.id > -1 && digits(r[d.c.id]).length >= 9) || (d.c.ten > -1 && mean(r[d.c.ten]))) m.read = (m.read || 0) + 1;
         const e = recKeep(d.headers.map((h, k) => [h, r[k], k]).filter(([h, v, k]) => h && !skip.has(k) && mean(v) && !String(v).startsWith(IMG)).map(([h, v]) => [h, v]));
         if (!e.length) continue;
         const idn = d.c.id > -1 ? digits(r[d.c.id]) : "", nm = d.c.ten > -1 ? norm(r[d.c.ten]) : "", a = ac > -1 ? addrN(r[ac]) : "";
@@ -881,16 +895,11 @@ async function loadRec(file){
         rowsAll.push({idn, nm, a, label: [d.c.ten > -1 ? r[d.c.ten] : "", d.c.id > -1 ? r[d.c.id] : "", ac > -1 ? r[ac] : ""].filter(Boolean).join(" · ")});
       }
     }
-    if (!m.total) throw new Error("Không thấy dòng nào có số CCCD hoặc họ tên + địa chỉ thường trú");
-    // đếm số dòng ghép được vào dữ liệu đang có
-    const ids = new Set(), names = {};
-    for (const k of SECS) { const d = st.db[k]; if (!d) continue; const ac = addrCol(d);
-      d.rows.forEach(r => { if (d.c.id > -1) ids.add(digits(r[d.c.id])); const nm = d.c.ten > -1 ? norm(r[d.c.ten]) : ""; if (nm && ac > -1) (names[nm] = names[nm] || []).push(addrN(r[ac])); }); }
-    let ok = 0;
-    for (const x of rowsAll) { if ((x.idn.length >= 9 && ids.has(x.idn)) || (x.nm && (names[x.nm] || []).some(a => addrMatch(a, x.a)))) ok++; else if (m.unmatched.length < 300) m.unmatched.push(x.label); }
-    m.ok = ok;
+    if (!m.total) throw new Error(m.cols && m.cols.length ? "Không có dòng nào ghi diện đối tượng, tiền án hoặc tiền sự" : "Không thấy cột Diện đối tượng / Tiền án / Tiền sự trong file");
+    m.rows = rowsAll;
+    const stt = recStats(m); m.ok = stt.ok;
     st.recMap = m; await dbPut("recmap", m);
-    render(); toast(`Đã nạp ${m.total.toLocaleString("vi-VN")} dòng TA/TS · ghép được ${ok.toLocaleString("vi-VN")}`);
+    render(); toast(`Đã nạp ${m.total.toLocaleString("vi-VN")} dòng TA/TS · ghép được ${stt.ok.toLocaleString("vi-VN")}`);
   } catch (e) { toast("Lỗi: " + e.message); }
 }
 async function loadPhotos(file){
@@ -979,7 +988,7 @@ document.addEventListener("change", e => { if (e.target.dataset && e.target.data
 document.addEventListener("keydown", e => { if (e.key === "Escape") $("sheet").classList.remove("on"); });
 
 /* ---------- cập nhật app: luôn kiểm tra bản mới khi mở, có nút cập nhật ngay ---------- */
-const APP_V = 25;
+const APP_V = 27;
 async function hardUpdate(){
   toast("Đang cập nhật…");
   try { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch(e) {}
