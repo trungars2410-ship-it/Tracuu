@@ -48,7 +48,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .res .id{color:var(--gold);font-variant-numeric:tabular-nums;white-space:nowrap}
 .empty{background:var(--card);border:1px dashed var(--line);border-radius:14px;padding:22px;text-align:center;color:var(--mut)}
 .empty strong{display:block;color:var(--ink);font-size:18px;margin-bottom:4px}
-.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:16px}
+.telc h4{margin:0 0 6px}.telrow{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--line)}.telrow:first-of-type{border-top:0}.telrow .note{flex:1}a.tel{color:var(--gold,#C9A961);font-weight:700;font-size:18px;text-decoration:none;letter-spacing:.3px}.btn.sm{padding:6px 10px;font-size:13px}.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:16px}
 .kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
 .kpi .num{font-size:clamp(26px,8vw,36px);line-height:1;font-weight:700}
 .kpi small{color:var(--mut);font-size:13px}
@@ -568,6 +568,45 @@ function recFile(d, r){
 const recExcel = (d, r) => recBase(d, r) || !!(recFile(d, r) || []).some(e => e.some(([h]) => recKind(h) > 0));
 const dqlData = (d, r) => ["dql","ndql","nddql"].some(k => d.c[k] > -1 && mean(r[d.c[k]]));
 const dqlExcel = (d, r) => dqlData(d, r) || !!(recFile(d, r) || []).some(e => e.some(([h]) => recKind(h) === 0));
+// ===== File số điện thoại: ghép theo CCCD, không có thì họ tên + ngày sinh, rồi họ tên + địa chỉ thường trú
+const isTelH = h => /dien thoai|(^| )sdt( |$)|(^| )so dt( |$)|(^| )dt( |$)|didong|di dong|phone|mobile|zalo/.test(norm(h)) && !/^(stt|ma)/.test(norm(h));
+function telNorm(x){ let t = String(x).replace(/\D/g, ""); if (t.startsWith("84") && t.length === 11) t = "0" + t.slice(2); if (t.length === 9 && /^[1-9]/.test(t)) t = "0" + t; return t.length >= 9 && t.length <= 11 ? t : ""; }
+function telSplit(v){
+  const out = [];
+  String(v || "").split(/[,;\/\n|]+|\s+-\s+|\s{2,}|\bvà\b|\bva\b/i).forEach(part => {
+    const t = telNorm(part); if (t) { out.push(t); return; }
+    let buf = ""; part.split(/\s+/).forEach(w => { buf += w.replace(/\D/g, ""); const u = telNorm(buf); if (u && buf.length >= 10) { out.push(u); buf = ""; } });
+    if (buf) { const u = telNorm(buf); if (u) out.push(u); }
+  });
+  return [...new Set(out)];
+}
+const telFmt = t => t.length === 10 ? t.slice(0, 4) + " " + t.slice(4, 7) + " " + t.slice(7) : t;
+const nsN = v => String(v || "").replace(/\D/g, "");
+function telOf(d, r){
+  const m = st.telMap; if (!m || !m.byId) return null;
+  const out = [], add = L => L.forEach(([h, t]) => { if (!out.some(x => x[1] === t)) out.push([h, t]); });
+  const idn = d.c.id > -1 ? digits(r[d.c.id]) : "";
+  if (idn.length >= 9 && m.byId[idn]) add(m.byId[idn]);
+  if (!out.length) {
+    const nm = d.c.ten > -1 ? norm(r[d.c.ten]) : "";
+    if (nm && m.byName[nm]) {
+      const ns = d.c.ns > -1 ? nsN(r[d.c.ns]) : "";
+      if (d._ac === undefined) d._ac = addrCol(d);
+      const a = d._ac > -1 ? addrN(r[d._ac]) : "";
+      m.byName[nm].forEach(x => { if ((ns && x.ns && ns === x.ns) || (a && x.a && addrMatch(a, x.a))) add(x.t); });
+    }
+  }
+  return out.length ? out : null;
+}
+function telStats(m){
+  const ids = new Set(), nms = {};
+  for (const k of SECS) { const d = st.db[k]; if (!d) continue; const ac = addrCol(d);
+    d.rows.forEach(r => { if (d.c.id > -1) { const x = digits(r[d.c.id]); if (x.length >= 9) ids.add(x); } const nm = d.c.ten > -1 ? norm(r[d.c.ten]) : ""; if (nm) (nms[nm] = nms[nm] || []).push([d.c.ns > -1 ? nsN(r[d.c.ns]) : "", ac > -1 ? addrN(r[ac]) : ""]); }); }
+  let ok = 0; const un = [];
+  for (const x of (m.rows || [])) { if ((x.idn.length >= 9 && ids.has(x.idn)) || (x.nm && (nms[x.nm] || []).some(([ns, a]) => (ns && x.ns && ns === x.ns) || (a && x.a && addrMatch(a, x.a))))) ok++; else if (un.length < 300) un.push(x.label); }
+  return {ok, un, nun: (m.rows || []).length - ok};
+}
+const telLinks = L => L.map(([h, t]) => `<div class="telrow"><a class="tel" href="tel:${t}">${telFmt(t)}</a><span class="note">${esc(h)}</span><button class="btn ghost sm" data-ctel="${t}">Chép</button></div>`).join("");
 const hasRec = (d, r) => recExcel(d, r) || !!(st.notes[nkey(d, r)] || {}).flag;
 const photo = (d, r) => { const pk = "p|" + pkey(d, r); if (st.photoMap && st.photoMap[pk]) return pk; const p = r.find(x => String(x).startsWith(IMG)); return p && d.imgs[p.slice(IMG.length)] ? d.sec + "|" + p.slice(IMG.length) : null; };
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
@@ -678,6 +717,7 @@ function drawList(){
   for (let i = 0; i < d.rows.length; i++) {
     const r = d.rows[i];
     if (st.filter && r[st.filter.col] !== st.filter.val) continue;
+    if (digits && qd.length >= 6 && st.telMap) { const tq = qd.replace(/^(84|0)/, ""), tl = telOf(d, r); if (tl && tl.some(([, t]) => t.slice(1).includes(tq))) { hits.push([i, 95, "Số điện thoại", true]); continue; } }
     // số ngắn (số nhà, khu phố) phải khớp nguyên số, không khớp vào giữa số căn cước
     const tm = (c, t) => /^\d{1,5}$/.test(t) ? c.includes(" " + t + " ") : /^\d+$/.test(t) ? c.includes(t) : c.includes(" " + t);
     const cw = d.cw[i], tk = q.replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter(Boolean);
@@ -720,6 +760,7 @@ function openPerson(i, keep){
     const rf = recFile(d, r);
     rb = `<div class="card rec" style="margin-top:12px"><h4>Tiền án / tiền sự / diện quản lý</h4>${rf ? rf.map(e => `<div>${e.map(([h, v]) => `<strong>${esc(h)}:</strong> ${esc(v)}`).join("<br>")}</div>`).join("") : ""}${line2("Tiền án", g("sta"), g("nta"))}${line2("Tiền sự", g("sts"), g("nts"))}${dqlData(d, r) ? `<div><strong>Diện quản lý${mean(g("dql")) ? ": " + esc(g("dql")) : ""}</strong>${mean(g("ndql")) ? "<br>Ngày đưa vào: " + esc(g("ndql")) : ""}${mean(g("nddql")) ? "<br>" + esc(g("nddql")) : ""}</div>` : ""}</div>`;
   }
+  const tl = telOf(d, r), tb = tl ? `<div class="card telc" style="margin-top:12px"><h4>Số điện thoại</h4>${telLinks(tl)}</div>` : "";
   let fam = "";
   if (d.c.hs > -1 && r[d.c.hs]) {
     const mem = []; d.rows.forEach((x, k) => { if (k !== i && x[d.c.hs] === r[d.c.hs]) mem.push(k); });
@@ -728,8 +769,8 @@ function openPerson(i, keep){
   const a = d.c.ns > -1 ? age(r[d.c.ns]) : null;
   p.innerHTML = `<div class="top"><button class="btn ghost" id="cls">Đóng</button><button class="btn" id="cpy">Sao chép</button></div>
     ${ph ? imgTag(ph, 'class="photo" id="pho"') : ""}<h3 style="text-align:center">${esc(d.c.ten > -1 ? r[d.c.ten] : "Chi tiết")}</h3><div class="note" style="text-align:center">${esc(SECT[st.sec])}${a !== null ? " · " + a + " tuổi" : ""}</div>
-    ${rb}
-    <dl>${fields.map(([h, v]) => `<div><dt>${esc(h)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>${fam}
+    ${tb}${rb}
+    <dl>${fields.map(([h, v]) => `<div><dt>${esc(h)}</dt><dd>${isTelH(h) && telSplit(v).length ? telSplit(v).map(t => `<a class="tel" href="tel:${t}">${telFmt(t)}</a>`).join(" · ") : esc(v)}</dd></div>`).join("")}</dl>${fam}
     ${noteBlock(d, r)}`;
   const fe = $("fam"); if (fe) fe.ontoggle = () => { st.famOpen = fe.open; };
   bindNote(d, r, i);
@@ -739,7 +780,7 @@ function openPerson(i, keep){
     pho.onclick = () => { if (pho.naturalWidth <= 1) return; const z = document.createElement("div"); z.className = "zoom"; const zi = document.createElement("img"); zi.src = pho.src; if (pho.classList.contains("fix")) zi.className = "fix"; z.appendChild(zi); const cap = document.createElement("div"); cap.textContent = "Ảnh lưu trong máy: " + pho.naturalWidth + " × " + pho.naturalHeight + " điểm ảnh · chạm để đóng"; cap.style.cssText = "position:absolute;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));text-align:center;color:#ccc;font-size:13px"; z.appendChild(cap); z.onclick = () => z.remove(); document.body.appendChild(z); }; }
   $("sheet").classList.add("on"); p.scrollTop = keep ? sc0 : 0;
   $("cls").onclick = () => { $("sheet").classList.remove("on"); if (st.view === "notes") render(); };
-  $("cpy").onclick = async () => { try { await navigator.clipboard.writeText(fields.map(([h, v]) => h + ": " + v).join("\n")); toast("Đã sao chép"); } catch(e) { toast("Không sao chép được trên trình duyệt này"); } };
+  $("cpy").onclick = async () => { try { await navigator.clipboard.writeText((tl ? tl.map(([h, t]) => h + ": " + t) : []).concat(fields.map(([h, v]) => h + ": " + v)).join("\n")); toast("Đã sao chép"); } catch(e) { toast("Không sao chép được trên trình duyệt này"); } };
 }
 function noteBlock(d, r){
   const rec = st.notes[nkey(d, r)] || {};
@@ -837,7 +878,7 @@ function renderStats(d){
       <div class="kpi"><div class="num">${under18.toLocaleString("vi-VN")}</div><small>Dưới 18 tuổi</small></div>
       <div class="kpi"><div class="num">${d.rows.filter(r => hasRec(d, r)).length.toLocaleString("vi-VN")}</div><small>Có tiền án/tiền sự</small></div>
       <div class="kpi"><div class="num">${d.rows.filter(r => dqlExcel(d, r)).length.toLocaleString("vi-VN")}</div><small>Diện quản lý</small></div>
-      <div class="kpi"><div class="num">${d.rows.filter(r => photo(d, r)).length.toLocaleString("vi-VN")}</div><small>Có ảnh</small></div>
+      <div class="kpi"><div class="num">${d.rows.filter(r => photo(d, r)).length.toLocaleString("vi-VN")}</div><small>Có ảnh</small></div>${st.telMap ? `<div class="kpi"><div class="num">${d.rows.filter(r => telOf(d, r)).length.toLocaleString("vi-VN")}</div><small>Có số điện thoại</small></div>` : ""}
       <div class="kpi"><div class="num">${Object.values(st.notes).filter(v => v.sec === st.sec && v.note).length}</div><small>Ghi chú chưa xử lý</small></div>
     </div>
     ${d.c.ns > -1 ? `<h2>Theo độ tuổi</h2>${bars(groups.map((g, k) => [g[0], ag[k]]), n)}${noAge ? `<p class="note">${noAge} người không đọc được ngày sinh.</p>` : ""}` : ""}
@@ -858,7 +899,9 @@ function renderData(d){
   const rm = st.recMap && st.recMap.total ? st.recMap : null, rs = rm && rm.rows ? recStats(rm) : null;
   if (rs) { rm.ok = rs.ok; rm.unmatched = rs.un; }
   const recCard = `<div class="card"><strong>File tiền án / tiền sự</strong><p class="note">File riêng chứa thông tin tiền án, tiền sự. App chỉ lấy 3 cột: <strong>diện đối tượng, tiền án, tiền sự</strong> (cột nào trống thì không hiện). App ghép vào đúng người theo <strong>số CCCD</strong>; dòng nào không có CCCD thì theo <strong>họ tên + địa chỉ thường trú</strong>. Thông tin hiện trong khối đỏ của từng người, áp dụng cho cả 3 phần, giữ nguyên khi thay file dữ liệu.${rm ? `<br><strong>${esc(rm.file)}</strong> · đọc ${(rm.read || rm.total).toLocaleString("vi-VN")} người · ${rm.total.toLocaleString("vi-VN")} người có thông tin diện/TA/TS · ghép được ${(rm.ok || 0).toLocaleString("vi-VN")} · nạp lúc ${esc(rm.at)}` : ""}</p><div class="btns"><label class="btn">${rm ? "Thay file TA/TS" : "Chọn file TA/TS"}<input type="file" accept=".xlsx" data-f="rec" hidden></label>${rm ? '<button class="btn warn" data-delrec="1">Xoá file TA/TS</button>' : ""}</div>${rm && rm.cols ? `<p class="note">Cột đang lấy: ${esc(rm.cols.join(", ") || "(không có)")}</p>` : ""}${rs ? `<p class="note">Đang đối chiếu với: ${rs.info.length ? esc(rs.info.join(" · ")) : "chưa nạp dữ liệu cư trú"}</p>` : ""}${rm && rm.unmatched.length ? `<details class="fam"><summary>${(rs ? rs.nun : rm.unmatched.length).toLocaleString("vi-VN")} dòng chưa ghép được</summary><p class="note">Không tìm thấy người có cùng CCCD (hoặc cùng họ tên + địa chỉ thường trú) trong dữ liệu đang nạp.</p>${rm.unmatched.map(x => `<div class="note" style="padding:6px 0;border-top:1px solid var(--line)">${esc(x)}</div>`).join("")}</details>` : ""}</div>`;
-  $("view").innerHTML = `<div class="card"><strong>Nạp cả file một lần</strong><p class="note">Chọn file Excel có nhiều sheet. App tự lấy sheet có tên chứa "Thường trú", "Tạm trú", "Nơi ở hiện tại" cho từng phần; các sheet khác (ví dụ "Tài khoản") bị bỏ qua.</p><div class="btns"><label class="btn">Chọn file Excel<input type="file" accept=".xlsx" data-f="all" hidden></label></div></div>` + SECS.map(box).join("") + recCard + photoCard + `<div class="card"><strong>Sao lưu ghi chú</strong><p class="note">Ghi chú và thông tin TA/TS bổ sung chỉ nằm trong app trên máy này: xoá app hoặc xoá dữ liệu trình duyệt là mất. Thỉnh thoảng bấm "Tạo file sao lưu" và lưu file vào app Tệp; khi cài lại app, bấm "Khôi phục" để lấy lại.${lastBk() ? "<br>Lần sao lưu gần nhất: " + esc(new Date(lastBk()).toLocaleString("vi-VN")) : "<br><strong>Chưa sao lưu lần nào.</strong>"}</p><div class="btns"><button class="btn" data-bk="1">Tạo file sao lưu</button><label class="btn ghost">Khôi phục<input type="file" accept=".json,application/json" data-f="backup" hidden></label></div></div><div class="card"><strong>Lưu ý bảo mật</strong><p class="note">File được đọc ngay trên điện thoại và lưu trong bộ nhớ của trình duyệt trên máy này. Ứng dụng không gửi dữ liệu đi đâu. Nên đặt mã khoá cho iPhone và bấm "Xoá khỏi máy" khi không còn cần dùng. Thay file mới sẽ ghi đè dữ liệu cũ. Hỗ trợ .xlsx (đọc mọi sheet có cột "Họ Tên", tự gộp các sheet cùng tiêu đề) và .csv.</p><p class="note">Phiên bản ${APP_V} · <a href="#" data-hupd="1">Buộc cập nhật lại app</a></p><p class="note">Ghi chú và đánh dấu tiền án/tiền sự lưu riêng trên máy, giữ nguyên khi thay file Excel (khớp theo số định danh, nếu không có thì theo họ tên + ngày sinh).</p><div class="btns"><button class="btn warn" data-delnotes="1">Xoá toàn bộ ghi chú</button></div></div>`;
+  const tm = st.telMap && st.telMap.total ? st.telMap : null, ts = tm ? telStats(tm) : null;
+  const telCard = `<div class="card"><strong>File số điện thoại</strong><p class="note">File riêng có cột số điện thoại (tên cột chứa "Điện thoại", "SĐT", "Di động"… đều được). App ghép vào đúng người theo <strong>số CCCD</strong>; không có CCCD thì theo <strong>họ tên + ngày sinh</strong> hoặc <strong>họ tên + địa chỉ thường trú</strong>. Số điện thoại hiện ở đầu hồ sơ từng người, bấm vào là gọi; gõ số điện thoại ở ô tìm kiếm cũng ra người. Giữ nguyên khi thay file dữ liệu.${tm ? `<br><strong>${esc(tm.file)}</strong> · ${tm.total.toLocaleString("vi-VN")} người có số · ghép được ${ts.ok.toLocaleString("vi-VN")} · nạp lúc ${esc(tm.at)}` : ""}</p><div class="btns"><label class="btn">${tm ? "Thay file SĐT" : "Chọn file SĐT"}<input type="file" accept=".xlsx,.csv" data-f="tel" hidden></label>${tm ? '<button class="btn warn" data-deltel="1">Xoá file SĐT</button>' : ""}</div>${tm ? `<p class="note">Cột đang lấy: ${esc(tm.cols.join(", "))}</p>` : ""}${ts && ts.nun ? `<details class="fam"><summary>${ts.nun.toLocaleString("vi-VN")} dòng chưa ghép được</summary><p class="note">Không tìm thấy người có cùng CCCD (hoặc họ tên + ngày sinh / địa chỉ) trong dữ liệu đang nạp.</p>${ts.un.map(x => `<div class="note" style="padding:6px 0;border-top:1px solid var(--line)">${esc(x)}</div>`).join("")}</details>` : ""}</div>`;
+  $("view").innerHTML = `<div class="card"><strong>Nạp cả file một lần</strong><p class="note">Chọn file Excel có nhiều sheet. App tự lấy sheet có tên chứa "Thường trú", "Tạm trú", "Nơi ở hiện tại" cho từng phần; các sheet khác (ví dụ "Tài khoản") bị bỏ qua.</p><div class="btns"><label class="btn">Chọn file Excel<input type="file" accept=".xlsx" data-f="all" hidden></label></div></div>` + SECS.map(box).join("") + recCard + telCard + photoCard + `<div class="card"><strong>Sao lưu ghi chú</strong><p class="note">Ghi chú và thông tin TA/TS bổ sung chỉ nằm trong app trên máy này: xoá app hoặc xoá dữ liệu trình duyệt là mất. Thỉnh thoảng bấm "Tạo file sao lưu" và lưu file vào app Tệp; khi cài lại app, bấm "Khôi phục" để lấy lại.${lastBk() ? "<br>Lần sao lưu gần nhất: " + esc(new Date(lastBk()).toLocaleString("vi-VN")) : "<br><strong>Chưa sao lưu lần nào.</strong>"}</p><div class="btns"><button class="btn" data-bk="1">Tạo file sao lưu</button><label class="btn ghost">Khôi phục<input type="file" accept=".json,application/json" data-f="backup" hidden></label></div></div><div class="card"><strong>Lưu ý bảo mật</strong><p class="note">File được đọc ngay trên điện thoại và lưu trong bộ nhớ của trình duyệt trên máy này. Ứng dụng không gửi dữ liệu đi đâu. Nên đặt mã khoá cho iPhone và bấm "Xoá khỏi máy" khi không còn cần dùng. Thay file mới sẽ ghi đè dữ liệu cũ. Hỗ trợ .xlsx (đọc mọi sheet có cột "Họ Tên", tự gộp các sheet cùng tiêu đề) và .csv.</p><p class="note">Phiên bản ${APP_V} · <a href="#" data-hupd="1">Buộc cập nhật lại app</a></p><p class="note">Ghi chú và đánh dấu tiền án/tiền sự lưu riêng trên máy, giữ nguyên khi thay file Excel (khớp theo số định danh, nếu không có thì theo họ tên + ngày sinh).</p><div class="btns"><button class="btn warn" data-delnotes="1">Xoá toàn bộ ghi chú</button></div></div>`;
 }
 // đối chiếu lại mỗi lần xem, theo dữ liệu cư trú ĐANG nạp (thay file dữ liệu thì số liệu tự cập nhật)
 function recStats(m){
@@ -900,6 +943,36 @@ async function loadRec(file){
     const stt = recStats(m); m.ok = stt.ok;
     st.recMap = m; await dbPut("recmap", m);
     render(); toast(`Đã nạp ${m.total.toLocaleString("vi-VN")} dòng TA/TS · ghép được ${stt.ok.toLocaleString("vi-VN")}`);
+  } catch (e) { toast("Lỗi: " + e.message); }
+}
+async function loadTel(file){
+  toast("Đang đọc file số điện thoại…");
+  try {
+    const sheets = await readXlsx(await openFile(file));
+    const m = {byId: {}, byName: {}, file: file.name, at: new Date().toLocaleString("vi-VN"), total: 0, cols: [], rows: []};
+    for (const sh of sheets) {
+      const pick = [sh]; pick.imgs = {};
+      let d; try { d = prep(build(pick, file.name), "p"); } catch (e) { continue; }
+      const tc = d.headers.map((h, k) => isTelH(h) ? k : -1).filter(k => k > -1);
+      if (!tc.length) continue;
+      tc.forEach(k => { if (!m.cols.includes(d.headers[k])) m.cols.push(d.headers[k]); });
+      const ac = addrCol(d);
+      for (const r of d.rows) {
+        if (d.c.ten > -1 && isNameH(r[d.c.ten])) continue;
+        const t = []; tc.forEach(k => telSplit(r[k]).forEach(x => { if (!t.some(y => y[1] === x)) t.push([d.headers[k], x]); }));
+        if (!t.length) continue;
+        const idn = d.c.id > -1 ? digits(r[d.c.id]) : "", nm = d.c.ten > -1 ? norm(r[d.c.ten]) : "", ns = d.c.ns > -1 ? nsN(r[d.c.ns]) : "", a = ac > -1 ? addrN(r[ac]) : "";
+        if (idn.length < 9 && !(nm && (ns || a))) continue;
+        m.total++;
+        if (idn.length >= 9) { const L = m.byId[idn] = m.byId[idn] || []; t.forEach(x => { if (!L.some(y => y[1] === x[1])) L.push(x); }); }
+        if (nm && (ns || a)) (m.byName[nm] = m.byName[nm] || []).push({ns, a, t});
+        m.rows.push({idn, nm, ns, a, label: [d.c.ten > -1 ? r[d.c.ten] : "", d.c.ns > -1 ? r[d.c.ns] : "", d.c.id > -1 ? r[d.c.id] : "", t.map(x => x[1]).join(", ")].filter(Boolean).join(" · ")});
+      }
+    }
+    if (!m.cols.length) throw new Error("Không thấy cột số điện thoại (tên cột cần có chữ \"Điện thoại\", \"SĐT\" hoặc \"Di động\")");
+    if (!m.total) throw new Error("Không có dòng nào vừa có số điện thoại vừa có CCCD hoặc họ tên + ngày sinh/địa chỉ");
+    st.telMap = m; await dbPut("telmap", m);
+    const s2 = telStats(m); render(); toast(`Đã nạp ${m.total.toLocaleString("vi-VN")} người có số · ghép được ${s2.ok.toLocaleString("vi-VN")}`);
   } catch (e) { toast("Lỗi: " + e.message); }
 }
 async function loadPhotos(file){
@@ -968,11 +1041,13 @@ async function load(sec, file){
 $("seg").onclick = e => { const b = e.target.closest("button"); if (!b) return; st.sec = b.dataset.s; st.filter = null; st.statCol = null; $("view").innerHTML = ""; render(); };
 $("nav").onclick = e => { const b = e.target.closest("button"); if (!b) return; st.view = b.dataset.v; $("view").innerHTML = ""; render(); };
 document.addEventListener("click", async e => {
-  const t = e.target.closest("[data-i],[data-go],[data-sample],[data-del],[data-fc],[data-nt],[data-ndel],[data-delnotes],[data-delph],[data-delrec],[data-bk],[data-hupd]");
+  const t = e.target.closest("[data-i],[data-go],[data-sample],[data-del],[data-fc],[data-nt],[data-ndel],[data-delnotes],[data-delph],[data-delrec],[data-deltel],[data-ctel],[data-bk],[data-hupd]");
   if (!t) { if (e.target.id === "sheet") $("sheet").classList.remove("on"); return; }
   if (t.dataset.nt) { st.noteTab = t.dataset.nt; render(); return; }
   if (t.dataset.bk) { exportBackup(); return; }
   if (t.dataset.hupd) { e.preventDefault(); hardUpdate(); return; }
+  if (t.dataset.deltel) { st.telMap = null; await dbPut("telmap", null); render(); toast("Đã xoá file số điện thoại"); return; }
+  if (t.dataset.ctel) { try { await navigator.clipboard.writeText(t.dataset.ctel); toast("Đã chép " + t.dataset.ctel); } catch(x) { toast("Không chép được"); } return; }
   if (t.dataset.delrec) { st.recMap = null; await dbPut("recmap", null); render(); toast("Đã xoá file TA/TS"); return; }
   if (t.dataset.delph) { for (const k in st.photoMap) await dbPut(k, null, "img"); st.photoMap = {}; await dbPut("photomap", {}); for (const u of urlCache.values()) URL.revokeObjectURL(u); urlCache.clear(); render(); toast("Đã xoá ảnh bổ sung"); return; }
   if (t.dataset.ndel) { delete st.notes[t.dataset.ndel]; dbPut("notes", st.notes); render(); toast("Đã xoá"); return; }
@@ -984,11 +1059,11 @@ document.addEventListener("click", async e => {
   else if (t.dataset.del) { st.db[t.dataset.del] = null; await dbPut(t.dataset.del, null); await imgClear(t.dataset.del); render(); toast("Đã xoá dữ liệu " + SECT[t.dataset.del].toLowerCase()); }
   else if (t.dataset.fc !== undefined) { const d = cur(); st.filter = {col:+t.dataset.fc, val:t.dataset.fv, label:d.headers[+t.dataset.fc]}; st.q = ""; st.view = "search"; $("view").innerHTML = ""; render(); }
 });
-document.addEventListener("change", e => { if (e.target.dataset && e.target.dataset.f === "backup" && e.target.files[0]) { importBackup(e.target.files[0]); e.target.value = ""; return; } if (e.target.dataset && e.target.dataset.f === "rec" && e.target.files[0]) { loadRec(e.target.files[0]); return; } if (e.target.dataset && e.target.dataset.f === "photos" && e.target.files[0]) { loadPhotos(e.target.files[0]); return; } if (e.target.dataset && e.target.dataset.f && e.target.files[0]) load(e.target.dataset.f, e.target.files[0]); });
+document.addEventListener("change", e => { if (e.target.dataset && e.target.dataset.f === "backup" && e.target.files[0]) { importBackup(e.target.files[0]); e.target.value = ""; return; } if (e.target.dataset && e.target.dataset.f === "rec" && e.target.files[0]) { loadRec(e.target.files[0]); return; } if (e.target.dataset && e.target.dataset.f === "tel" && e.target.files[0]) { const f = e.target.files[0]; e.target.value = ""; loadTel(f); return; } if (e.target.dataset && e.target.dataset.f === "photos" && e.target.files[0]) { loadPhotos(e.target.files[0]); return; } if (e.target.dataset && e.target.dataset.f && e.target.files[0]) load(e.target.dataset.f, e.target.files[0]); });
 document.addEventListener("keydown", e => { if (e.key === "Escape") $("sheet").classList.remove("on"); });
 
 /* ---------- cập nhật app: luôn kiểm tra bản mới khi mở, có nút cập nhật ngay ---------- */
-const APP_V = 27;
+const APP_V = 28;
 async function hardUpdate(){
   toast("Đang cập nhật…");
   try { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch(e) {}
@@ -1058,6 +1133,7 @@ try { if (navigator.storage && navigator.storage.persist) navigator.storage.pers
     st.notes = (await dbGet("notes")) || {};
     st.photoMap = (await dbGet("photomap")) || {};
     st.recMap = (await dbGet("recmap")) || null;
+    st.telMap = (await dbGet("telmap")) || null;
     const old = await migrateOld();
     if (old && old.notes && !Object.keys(st.notes).length) { st.notes = old.notes; await dbPut("notes", st.notes); }
     if (old) setTimeout(() => toast("Đã nâng cấp cách lưu dữ liệu. Vui lòng nạp lại file Excel một lần."), 600);
