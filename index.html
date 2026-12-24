@@ -98,7 +98,7 @@ textarea{width:100%;min-height:84px;font:16px/1.45 "Be Vietnam Pro",-apple-syste
 </head>
 <body>
 <div class="wrap">
-  <div class="brand"><svg viewBox="0 0 170 170" aria-hidden="true"><rect x="6" y="6" width="158" height="158" rx="40" fill="#12213A" stroke="#C9A961" stroke-opacity=".5" stroke-width="2"/><rect x="28" y="50" width="114" height="74" rx="12" fill="none" stroke="#F4EFE6" stroke-width="8"/><circle cx="57" cy="80" r="8" fill="#F4EFE6"/><path d="M45 104 C48 92 66 92 69 104" fill="#F4EFE6"/><rect x="84" y="66" width="24" height="18" rx="4" fill="#C9A961"/><path d="M84 100 H128 M84 111 H116" stroke="#F4EFE6" stroke-opacity=".6" stroke-width="6" stroke-linecap="round"/></svg><div><h1>Tra cứu cư trú</h1><p class="sub">Khu phố 9 · dữ liệu chỉ lưu trên máy này</p></div></div>
+  <div class="brand"><svg viewBox="0 0 170 170" aria-hidden="true"><rect x="6" y="6" width="158" height="158" rx="40" fill="#12213A" stroke="#C9A961" stroke-opacity=".5" stroke-width="2"/><rect x="28" y="50" width="114" height="74" rx="12" fill="none" stroke="#F4EFE6" stroke-width="8"/><circle cx="57" cy="80" r="8" fill="#F4EFE6"/><path d="M45 104 C48 92 66 92 69 104" fill="#F4EFE6"/><rect x="84" y="66" width="24" height="18" rx="4" fill="#C9A961"/><path d="M84 100 H128 M84 111 H116" stroke="#F4EFE6" stroke-opacity=".6" stroke-width="6" stroke-linecap="round"/></svg><div><h1>Tra cứu cư trú</h1><p class="sub">Dữ liệu chỉ lưu trên máy này</p></div></div>
   <div id="upd"></div>
   <div class="seg" id="seg">
     <button data-s="tt" class="on">Thường trú</button>
@@ -607,7 +607,7 @@ function telStats(m){
   for (const k of SECS) { const d = st.db[k]; if (!d) continue; const ac = addrCol(d);
     d.rows.forEach(r => { if (d.c.id > -1) { const x = idk(r[d.c.id]); if (x.length >= 9) ids.add(x); } const nm = d.c.ten > -1 ? norm(r[d.c.ten]) : ""; if (nm) (nms[nm] = nms[nm] || []).push([d.c.ns > -1 ? nsN(r[d.c.ns]) : "", ac > -1 ? addrN(r[ac]) : ""]); }); }
   let ok = 0; const un = [];
-  for (const x of (m.rows || [])) { if ((x.idn.length >= 9 && ids.has(x.idn)) || (x.nm && (nms[x.nm] || []).some(([ns, a]) => (ns && x.ns && ns === x.ns) || (a && x.a && addrMatch(a, x.a))))) ok++; else if (un.length < 300) un.push(x.label + " · số đọc được: " + (x.idn || "không có") + (same[x.nm] ? " · CÓ người cùng tên trong dữ liệu (" + same[x.nm].slice(0, 3).join("; ") + ")" : " · không có ai cùng tên trong dữ liệu")); }
+  for (const x of (m.rows || [])) { if ((x.idn.length >= 9 && ids.has(x.idn)) || (x.nm && (nms[x.nm] || []).some(([ns, a]) => (ns && x.ns && ns === x.ns) || (a && x.a && addrMatch(a, x.a))))) ok++; else if (un.length < 300) un.push(x.label); }
   return {ok, un, nun: (m.rows || []).length - ok};
 }
 const telLinks = L => L.map(([h, t]) => `<div class="telrow"><a class="tel" href="tel:${t}">${telFmt(t)}</a><span class="note">${esc(h)}</span><button class="btn ghost sm" data-ctel="${t}">Chép</button></div>`).join("");
@@ -914,7 +914,7 @@ function recStats(m){
     d.rows.forEach(r => { const x = d.c.id > -1 ? idk(r[d.c.id]) : ""; if (x.length >= 9) { ids.add(x); nid++; } const nm = d.c.ten > -1 ? norm(r[d.c.ten]) : ""; if (nm) { (names[nm] = names[nm] || []).push(ac > -1 ? addrN(r[ac]) : ""); (same[nm] = same[nm] || []).push(`${SECT[k]}: ${x || "không có số"}`); } });
     info.push(`${SECT[k]}: ${d.rows.length.toLocaleString("vi-VN")} người, cột số định danh "${d.c.id > -1 ? d.headers[d.c.id] : "không thấy"}" (${nid.toLocaleString("vi-VN")} số)`); }
   let ok = 0; const un = [];
-  for (const x of (m.rows || [])) { if ((x.idn.length >= 9 && ids.has(x.idn)) || (x.nm && (names[x.nm] || []).some(a => addrMatch(a, x.a)))) ok++; else if (un.length < 300) un.push(x.label); }
+  for (const x of (m.rows || [])) { if ((x.idn.length >= 9 && ids.has(x.idn)) || (x.nm && (names[x.nm] || []).some(a => addrMatch(a, x.a)))) ok++; else if (un.length < 300) un.push(x.label + " · số đọc được: " + (x.idn || "không có") + (same[x.nm] ? " · CÓ người cùng tên trong dữ liệu (" + same[x.nm].slice(0, 3).join("; ") + ")" : " · không có ai cùng tên trong dữ liệu")); }
   return {ok, un, info, nun: (m.rows || []).length - ok};
 }
 async function loadRec(file){
@@ -1068,7 +1068,7 @@ document.addEventListener("change", e => { if (e.target.dataset && e.target.data
 document.addEventListener("keydown", e => { if (e.key === "Escape") $("sheet").classList.remove("on"); });
 
 /* ---------- cập nhật app: luôn kiểm tra bản mới khi mở, có nút cập nhật ngay ---------- */
-const APP_V = 30;
+const APP_V = 31;
 async function hardUpdate(){
   toast("Đang cập nhật…");
   try { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch(e) {}
