@@ -607,7 +607,7 @@ function telStats(m){
   for (const k of SECS) { const d = st.db[k]; if (!d) continue; const ac = addrCol(d);
     d.rows.forEach(r => { if (d.c.id > -1) { const x = idk(r[d.c.id]); if (x.length >= 9) ids.add(x); } const nm = d.c.ten > -1 ? norm(r[d.c.ten]) : ""; if (nm) (nms[nm] = nms[nm] || []).push([d.c.ns > -1 ? nsN(r[d.c.ns]) : "", ac > -1 ? addrN(r[ac]) : ""]); }); }
   let ok = 0; const un = [];
-  for (const x of (m.rows || [])) { if ((x.idn.length >= 9 && ids.has(x.idn)) || (x.nm && (nms[x.nm] || []).some(([ns, a]) => (ns && x.ns && ns === x.ns) || (a && x.a && addrMatch(a, x.a))))) ok++; else if (un.length < 300) un.push(x.label); }
+  for (const x of (m.rows || [])) { if ((x.idn.length >= 9 && ids.has(x.idn)) || (x.nm && (nms[x.nm] || []).some(([ns, a]) => (ns && x.ns && ns === x.ns) || (a && x.a && addrMatch(a, x.a))))) ok++; else if (un.length < 300) un.push(x.label + " · số đọc được: " + (x.idn || "không có") + (same[x.nm] ? " · CÓ người cùng tên trong dữ liệu (" + same[x.nm].slice(0, 3).join("; ") + ")" : " · không có ai cùng tên trong dữ liệu")); }
   return {ok, un, nun: (m.rows || []).length - ok};
 }
 const telLinks = L => L.map(([h, t]) => `<div class="telrow"><a class="tel" href="tel:${t}">${telFmt(t)}</a><span class="note">${esc(h)}</span><button class="btn ghost sm" data-ctel="${t}">Chép</button></div>`).join("");
@@ -909,9 +909,9 @@ function renderData(d){
 }
 // đối chiếu lại mỗi lần xem, theo dữ liệu cư trú ĐANG nạp (thay file dữ liệu thì số liệu tự cập nhật)
 function recStats(m){
-  const ids = new Set(), names = {}, info = [];
+  const ids = new Set(), names = {}, same = {}, info = [];
   for (const k of SECS) { const d = st.db[k]; if (!d) continue; const ac = addrCol(d); let nid = 0;
-    d.rows.forEach(r => { if (d.c.id > -1) { const x = idk(r[d.c.id]); if (x.length >= 9) { ids.add(x); nid++; } } const nm = d.c.ten > -1 ? norm(r[d.c.ten]) : ""; if (nm && ac > -1) (names[nm] = names[nm] || []).push(addrN(r[ac])); });
+    d.rows.forEach(r => { const x = d.c.id > -1 ? idk(r[d.c.id]) : ""; if (x.length >= 9) { ids.add(x); nid++; } const nm = d.c.ten > -1 ? norm(r[d.c.ten]) : ""; if (nm) { (names[nm] = names[nm] || []).push(ac > -1 ? addrN(r[ac]) : ""); (same[nm] = same[nm] || []).push(`${SECT[k]}: ${x || "không có số"}`); } });
     info.push(`${SECT[k]}: ${d.rows.length.toLocaleString("vi-VN")} người, cột số định danh "${d.c.id > -1 ? d.headers[d.c.id] : "không thấy"}" (${nid.toLocaleString("vi-VN")} số)`); }
   let ok = 0; const un = [];
   for (const x of (m.rows || [])) { if ((x.idn.length >= 9 && ids.has(x.idn)) || (x.nm && (names[x.nm] || []).some(a => addrMatch(a, x.a)))) ok++; else if (un.length < 300) un.push(x.label); }
@@ -1068,7 +1068,7 @@ document.addEventListener("change", e => { if (e.target.dataset && e.target.data
 document.addEventListener("keydown", e => { if (e.key === "Escape") $("sheet").classList.remove("on"); });
 
 /* ---------- cập nhật app: luôn kiểm tra bản mới khi mở, có nút cập nhật ngay ---------- */
-const APP_V = 29;
+const APP_V = 30;
 async function hardUpdate(){
   toast("Đang cập nhật…");
   try { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch(e) {}
