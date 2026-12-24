@@ -548,6 +548,10 @@ const mean = v => { const n = norm(v); return n !== "" && !["0","khong","khong c
 const recBase = (d, r) => ["sta","nta","sts","nts"].some(k => d.c[k] > -1 && mean(r[d.c[k]]));
 // file tiền án/tiền sự riêng: ghép theo số CCCD, không có thì theo họ tên + địa chỉ thường trú
 const digits = v => String(v || "").replace(/\D/g, "");
+// số định danh: Excel hay lưu dạng số nên mất số 0 đầu (079… -> 79…): bù lại cho đủ 12 số
+const idk = v => { let x = digits(v); if (x.length === 10 || x.length === 11) x = x.padStart(12, "0"); return x; };
+// file không đặt tên cột số định danh quen thuộc: tìm cột mà phần lớn ô là dãy 9–12 số
+const idColGuess = d => { let best = -1, bs = 0; d.headers.forEach((h, k) => { let n = 0, t = 0; for (const r of d.rows.slice(0, 300)) { const v = String(r[k] == null ? "" : r[k]).trim(); if (!v) continue; t++; if (/^\d{9,12}$/.test(v.replace(/[\s.]/g, ""))) n++; } if (t >= 5 && n / t > 0.6 && n > bs) { bs = n; best = k; } }); return best; };
 const addrN = v => norm(v).replace(/[^a-z0-9]+/g, " ").trim();
 const addrMatch = (a, b) => a && b && (a.startsWith(b) || b.startsWith(a));
 const addrCol = d => { const hn = d.headers.map(norm); let i = hn.indexOf("dia chi thuong tru"); if (i < 0) i = hn.findIndex(x => x.includes("thuong tru") && !x.includes("trang thai")); if (i < 0) i = hn.findIndex(x => x.includes("hktt")); if (i < 0) i = hn.findIndex(x => x.includes("dia chi")); return i; };
@@ -556,7 +560,7 @@ const recKind = h => { const n = norm(h); return /dien doi tuong|loai doi tuong|
 const recKeep = e => e.filter(([h]) => recKind(h) > -1).sort((a, b) => recKind(a[0]) - recKind(b[0]));
 function recFile(d, r){
   const m = st.recMap; if (!m || !m.byId) return null;
-  const idn = d.c.id > -1 ? digits(r[d.c.id]) : "";
+  const idn = d.c.id > -1 ? idk(r[d.c.id]) : "";
   const clean = L => { const o = L.map(recKeep).filter(e => e.length); return o.length ? o : null; };
   if (idn.length >= 9 && m.byId[idn]) return clean(m.byId[idn]);
   const nm = d.c.ten > -1 ? norm(r[d.c.ten]) : ""; if (!nm || !m.byName[nm]) return null;
@@ -585,7 +589,7 @@ const nsN = v => String(v || "").replace(/\D/g, "");
 function telOf(d, r){
   const m = st.telMap; if (!m || !m.byId) return null;
   const out = [], add = L => L.forEach(([h, t]) => { if (!out.some(x => x[1] === t)) out.push([h, t]); });
-  const idn = d.c.id > -1 ? digits(r[d.c.id]) : "";
+  const idn = d.c.id > -1 ? idk(r[d.c.id]) : "";
   if (idn.length >= 9 && m.byId[idn]) add(m.byId[idn]);
   if (!out.length) {
     const nm = d.c.ten > -1 ? norm(r[d.c.ten]) : "";
@@ -601,7 +605,7 @@ function telOf(d, r){
 function telStats(m){
   const ids = new Set(), nms = {};
   for (const k of SECS) { const d = st.db[k]; if (!d) continue; const ac = addrCol(d);
-    d.rows.forEach(r => { if (d.c.id > -1) { const x = digits(r[d.c.id]); if (x.length >= 9) ids.add(x); } const nm = d.c.ten > -1 ? norm(r[d.c.ten]) : ""; if (nm) (nms[nm] = nms[nm] || []).push([d.c.ns > -1 ? nsN(r[d.c.ns]) : "", ac > -1 ? addrN(r[ac]) : ""]); }); }
+    d.rows.forEach(r => { if (d.c.id > -1) { const x = idk(r[d.c.id]); if (x.length >= 9) ids.add(x); } const nm = d.c.ten > -1 ? norm(r[d.c.ten]) : ""; if (nm) (nms[nm] = nms[nm] || []).push([d.c.ns > -1 ? nsN(r[d.c.ns]) : "", ac > -1 ? addrN(r[ac]) : ""]); }); }
   let ok = 0; const un = [];
   for (const x of (m.rows || [])) { if ((x.idn.length >= 9 && ids.has(x.idn)) || (x.nm && (nms[x.nm] || []).some(([ns, a]) => (ns && x.ns && ns === x.ns) || (a && x.a && addrMatch(a, x.a))))) ok++; else if (un.length < 300) un.push(x.label); }
   return {ok, un, nun: (m.rows || []).length - ok};
@@ -907,7 +911,7 @@ function renderData(d){
 function recStats(m){
   const ids = new Set(), names = {}, info = [];
   for (const k of SECS) { const d = st.db[k]; if (!d) continue; const ac = addrCol(d); let nid = 0;
-    d.rows.forEach(r => { if (d.c.id > -1) { const x = digits(r[d.c.id]); if (x.length >= 9) { ids.add(x); nid++; } } const nm = d.c.ten > -1 ? norm(r[d.c.ten]) : ""; if (nm && ac > -1) (names[nm] = names[nm] || []).push(addrN(r[ac])); });
+    d.rows.forEach(r => { if (d.c.id > -1) { const x = idk(r[d.c.id]); if (x.length >= 9) { ids.add(x); nid++; } } const nm = d.c.ten > -1 ? norm(r[d.c.ten]) : ""; if (nm && ac > -1) (names[nm] = names[nm] || []).push(addrN(r[ac])); });
     info.push(`${SECT[k]}: ${d.rows.length.toLocaleString("vi-VN")} người, cột số định danh "${d.c.id > -1 ? d.headers[d.c.id] : "không thấy"}" (${nid.toLocaleString("vi-VN")} số)`); }
   let ok = 0; const un = [];
   for (const x of (m.rows || [])) { if ((x.idn.length >= 9 && ids.has(x.idn)) || (x.nm && (names[x.nm] || []).some(a => addrMatch(a, x.a)))) ok++; else if (un.length < 300) un.push(x.label); }
@@ -922,15 +926,16 @@ async function loadRec(file){
     for (const sh of sheets) {
       const pick = [sh]; pick.imgs = {};
       let d; try { d = prep(build(pick, file.name), "r"); } catch (e) { continue; }
+      if (d.c.id < 0) d.c.id = idColGuess(d);
       const ac = addrCol(d), hn = d.headers.map(norm);
       const skip = new Set([d.c.id, d.c.ten, ac, hn.indexOf("stt"), d.c.img].filter(i => i > -1));
       m.cols = [...new Set([...(m.cols || []), ...d.headers.filter(h => recKind(h) > -1)])];
       for (const r of d.rows) {
         if (d.c.ten > -1 && isNameH(r[d.c.ten])) continue; // dòng tiêu đề lặp lại (vd: ho_ten, ddcn…)
-        if ((d.c.id > -1 && digits(r[d.c.id]).length >= 9) || (d.c.ten > -1 && mean(r[d.c.ten]))) m.read = (m.read || 0) + 1;
+        if ((d.c.id > -1 && idk(r[d.c.id]).length >= 9) || (d.c.ten > -1 && mean(r[d.c.ten]))) m.read = (m.read || 0) + 1;
         const e = recKeep(d.headers.map((h, k) => [h, r[k], k]).filter(([h, v, k]) => h && !skip.has(k) && mean(v) && !String(v).startsWith(IMG)).map(([h, v]) => [h, v]));
         if (!e.length) continue;
-        const idn = d.c.id > -1 ? digits(r[d.c.id]) : "", nm = d.c.ten > -1 ? norm(r[d.c.ten]) : "", a = ac > -1 ? addrN(r[ac]) : "";
+        const idn = d.c.id > -1 ? idk(r[d.c.id]) : "", nm = d.c.ten > -1 ? norm(r[d.c.ten]) : "", a = ac > -1 ? addrN(r[ac]) : "";
         if (idn.length < 9 && !(nm && a)) continue;
         m.total++;
         if (idn.length >= 9) (m.byId[idn] = m.byId[idn] || []).push(e);
@@ -961,7 +966,7 @@ async function loadTel(file){
         if (d.c.ten > -1 && isNameH(r[d.c.ten])) continue;
         const t = []; tc.forEach(k => telSplit(r[k]).forEach(x => { if (!t.some(y => y[1] === x)) t.push([d.headers[k], x]); }));
         if (!t.length) continue;
-        const idn = d.c.id > -1 ? digits(r[d.c.id]) : "", nm = d.c.ten > -1 ? norm(r[d.c.ten]) : "", ns = d.c.ns > -1 ? nsN(r[d.c.ns]) : "", a = ac > -1 ? addrN(r[ac]) : "";
+        const idn = d.c.id > -1 ? idk(r[d.c.id]) : "", nm = d.c.ten > -1 ? norm(r[d.c.ten]) : "", ns = d.c.ns > -1 ? nsN(r[d.c.ns]) : "", a = ac > -1 ? addrN(r[ac]) : "";
         if (idn.length < 9 && !(nm && (ns || a))) continue;
         m.total++;
         if (idn.length >= 9) { const L = m.byId[idn] = m.byId[idn] || []; t.forEach(x => { if (!L.some(y => y[1] === x[1])) L.push(x); }); }
@@ -1063,7 +1068,7 @@ document.addEventListener("change", e => { if (e.target.dataset && e.target.data
 document.addEventListener("keydown", e => { if (e.key === "Escape") $("sheet").classList.remove("on"); });
 
 /* ---------- cập nhật app: luôn kiểm tra bản mới khi mở, có nút cập nhật ngay ---------- */
-const APP_V = 28;
+const APP_V = 29;
 async function hardUpdate(){
   toast("Đang cập nhật…");
   try { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch(e) {}
